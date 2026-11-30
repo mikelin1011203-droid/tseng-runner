@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>跑跑曾老師 - 16-Bit 深夜走廊追逐戰</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Press+Start+2P&display=swap"
+        rel="stylesheet">
     <style>
         * {
             user-select: none;
@@ -15,7 +18,9 @@
             -webkit-touch-callout: none;
             box-sizing: border-box;
         }
-        html, body {
+
+        html,
+        body {
             margin: 0;
             padding: 0;
             width: 100%;
@@ -25,9 +30,11 @@
             font-family: 'Noto Sans TC', sans-serif;
             touch-action: none;
         }
+
         .pixel-font {
             font-family: 'Press Start 2P', 'Noto Sans TC', monospace;
         }
+
         canvas {
             display: block;
             width: 100%;
@@ -35,17 +42,16 @@
             image-rendering: pixelated;
             image-rendering: crisp-edges;
         }
+
         /* 金黃漸層立體粗黑框大標題 */
         .pixel-title {
             background: linear-gradient(180deg, #fff59d 0%, #ffca28 45%, #f57f17 100%);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
-            filter: drop-shadow(0px 3px 0px #1e1b18)
-                    drop-shadow(3px 0px 0px #1e1b18)
-                    drop-shadow(-3px 0px 0px #1e1b18)
-                    drop-shadow(0px -3px 0px #1e1b18)
-                    drop-shadow(0px 6px 0px #000000);
+            filter: drop-shadow(0px 3px 0px #1e1b18) drop-shadow(3px 0px 0px #1e1b18) drop-shadow(-3px 0px 0px #1e1b18) drop-shadow(0px -3px 0px #1e1b18) drop-shadow(0px 6px 0px #000000);
         }
+
         .pixel-box {
             border: 3px solid #18181b;
             box-shadow:
@@ -54,6 +60,7 @@
                 0 5px 0 #090d16;
             border-radius: 6px;
         }
+
         .pixel-btn {
             border: 3px solid #18181b;
             box-shadow:
@@ -63,39 +70,49 @@
             border-radius: 6px;
             transition: transform 0.05s steps(2), box-shadow 0.05s steps(2);
         }
+
         .pixel-btn:active {
             transform: translateY(4px);
             box-shadow:
                 inset 2px 2px 0px rgba(0, 0, 0, 0.3),
                 0 1px 0 #090d16;
         }
+
         .mode-card {
             border: 3px solid #18181b;
             border-radius: 6px;
             transition: all 0.1s steps(2);
         }
+
         .mode-card.selected {
             border-color: #facc15;
             background-color: #2e3654;
             box-shadow: 0 0 0 2px #18181b, 0 5px 0 #090d16;
             transform: translateY(-2px);
         }
+
         /* 柔和呼吸微光 */
         @keyframes softGlow {
-            0%, 100% {
-                box-shadow: inset 3px 3px 0px rgba(255,255,255,0.35), inset -3px -3px 0px rgba(0,0,0,0.35), 0 5px 0 #090d16, 0 0 0px rgba(16, 185, 129, 0);
+
+            0%,
+            100% {
+                box-shadow: inset 3px 3px 0px rgba(255, 255, 255, 0.35), inset -3px -3px 0px rgba(0, 0, 0, 0.35), 0 5px 0 #090d16, 0 0 0px rgba(16, 185, 129, 0);
             }
+
             50% {
-                box-shadow: inset 3px 3px 0px rgba(255,255,255,0.45), inset -3px -3px 0px rgba(0,0,0,0.35), 0 5px 0 #090d16, 0 0 14px rgba(16, 185, 129, 0.5);
+                box-shadow: inset 3px 3px 0px rgba(255, 255, 255, 0.45), inset -3px -3px 0px rgba(0, 0, 0, 0.35), 0 5px 0 #090d16, 0 0 14px rgba(16, 185, 129, 0.5);
             }
         }
+
         .animate-soft-glow {
             animation: softGlow 2s ease-in-out infinite;
         }
+
         .crt-overlay {
             background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
             background-size: 100% 4px;
         }
+
         .safe-area-container {
             padding-left: env(safe-area-inset-left);
             padding-right: env(safe-area-inset-right);
@@ -103,6 +120,7 @@
         }
     </style>
 </head>
+
 <body class="relative w-full h-full flex items-center justify-center bg-[#0b0e17] text-white">
 
     <!-- 遊戲主容器 (橫向滿版) -->
@@ -112,13 +130,16 @@
         <canvas id="gameCanvas"></canvas>
 
         <!-- 直向螢幕友善提示條 -->
-        <div id="rotate-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 bg-amber-400 text-zinc-950 px-3 py-1.5 pixel-box text-[11px] font-black flex items-center gap-2 whitespace-nowrap shadow-lg">
+        <div id="rotate-banner"
+            class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 bg-amber-400 text-zinc-950 px-3 py-1.5 pixel-box text-[11px] font-black flex items-center gap-2 whitespace-nowrap shadow-lg">
             <span>建議將手機「打橫」遊玩視野更寬廣！</span>
-            <button id="dismiss-rotate-btn" type="button" class="bg-zinc-900 text-amber-300 px-2 py-0.5 rounded text-[10px]">知道了</button>
+            <button id="dismiss-rotate-btn" type="button"
+                class="bg-zinc-900 text-amber-300 px-2 py-0.5 rounded text-[10px]">知道了</button>
         </div>
 
         <!-- 頂部狀態列 HUD -->
-        <div id="hud" class="hidden absolute top-0 left-0 right-0 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 pointer-events-none z-10 safe-area-container">
+        <div id="hud"
+            class="hidden absolute top-0 left-0 right-0 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 pointer-events-none z-10 safe-area-container">
             <div class="flex items-center gap-2">
                 <div class="bg-[#1e2438]/95 px-2.5 py-1 pixel-box flex items-center gap-2">
                     <span id="hud-mode-badge" class="text-[11px] sm:text-xs font-black text-amber-300">逮住學生</span>
@@ -130,7 +151,9 @@
                 <div id="teacher-hp-box" class="bg-[#1e2438]/95 px-2.5 py-1 pixel-box flex items-center gap-1.5">
                     <span class="text-xs leading-none">❤️</span>
                     <div class="w-16 sm:w-24 h-2.5 bg-slate-900 border border-slate-700 overflow-hidden">
-                        <div id="teacher-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-150" style="width: 100%"></div>
+                        <div id="teacher-hp-bar"
+                            class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-150"
+                            style="width: 100%"></div>
                     </div>
                 </div>
             </div>
@@ -142,7 +165,9 @@
                     <span id="hud-student-label" class="text-sky-300">男學生</span>
                 </div>
                 <div class="w-full h-2.5 bg-slate-900 border border-slate-700 relative overflow-hidden">
-                    <div id="chase-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-100" style="width: 50%"></div>
+                    <div id="chase-bar"
+                        class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-100"
+                        style="width: 50%"></div>
                 </div>
             </div>
 
@@ -150,35 +175,45 @@
                 <div class="hidden sm:flex items-center gap-1.5 bg-[#1e2438]/95 px-2.5 py-1 pixel-box">
                     <span class="text-xs">⚡</span>
                     <div class="w-16 h-2.5 bg-slate-900 border border-slate-700 overflow-hidden">
-                        <div id="caffeine-bar" class="h-full bg-amber-400 transition-all duration-150" style="width: 0%"></div>
+                        <div id="caffeine-bar" class="h-full bg-amber-400 transition-all duration-150"
+                            style="width: 0%"></div>
                     </div>
                 </div>
-                <button id="mute-btn" type="button" class="bg-[#28314d] hover:bg-[#344063] text-white w-9 h-9 pixel-btn flex items-center justify-center text-sm" aria-label="音效切換">
+                <button id="mute-btn" type="button"
+                    class="bg-[#28314d] hover:bg-[#344063] text-white w-9 h-9 pixel-btn flex items-center justify-center text-sm"
+                    aria-label="音效切換">
                     🔊
                 </button>
-                <button id="pause-btn" type="button" class="bg-[#28314d] hover:bg-[#344063] text-white w-9 h-9 pixel-btn flex items-center justify-center text-xs font-black" aria-label="暫停">
+                <button id="pause-btn" type="button"
+                    class="bg-[#28314d] hover:bg-[#344063] text-white w-9 h-9 pixel-btn flex items-center justify-center text-xs font-black"
+                    aria-label="暫停">
                     II
                 </button>
             </div>
         </div>
 
         <!-- 學生模式專屬：距離里程碑彩蛋提示橫幅 -->
-        <div id="escape-countdown-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-400/95 text-zinc-950 px-4 py-1.5 pixel-box font-black text-xs sm:text-sm tracking-wide whitespace-nowrap">
+        <div id="escape-countdown-banner"
+            class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-400/95 text-zinc-950 px-4 py-1.5 pixel-box font-black text-xs sm:text-sm tracking-wide whitespace-nowrap">
             🎉 <span id="escape-timer-text">100M 里程碑達成！</span>
         </div>
 
         <!-- 學生模式專屬：曾老師怒氣爆發預警橫幅 -->
-        <div id="teacher-rage-banner" class="hidden absolute top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-rose-600/95 text-white px-4 py-1.5 pixel-box border-2 border-amber-300 font-black text-xs sm:text-sm tracking-wide whitespace-nowrap animate-pulse">
+        <div id="teacher-rage-banner"
+            class="hidden absolute top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-rose-600/95 text-white px-4 py-1.5 pixel-box border-2 border-amber-300 font-black text-xs sm:text-sm tracking-wide whitespace-nowrap animate-pulse">
             🔥 <span id="teacher-rage-text">警告！曾老師怒氣爆發・狂暴追擊中！</span>
         </div>
 
         <!-- 老師模式專屬：抓到同學即時進度提醒橫幅 -->
-        <div id="teacher-catch-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-400/95 text-zinc-950 px-4 py-1.5 pixel-box font-black text-xs sm:text-sm tracking-wide whitespace-nowrap">
-            逮住同學了！還剩 <span id="teacher-remain-text" class="pixel-font text-white bg-zinc-900 px-1.5 py-0.5 rounded">28</span> 位全班就留下來！
+        <div id="teacher-catch-banner"
+            class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-400/95 text-zinc-950 px-4 py-1.5 pixel-box font-black text-xs sm:text-sm tracking-wide whitespace-nowrap">
+            逮住同學了！還剩 <span id="teacher-remain-text"
+                class="pixel-font text-white bg-zinc-900 px-1.5 py-0.5 rounded">28</span> 位全班就留下來！
         </div>
 
         <!-- 主頁面 -->
-        <div id="start-screen" class="absolute inset-0 bg-gradient-to-b from-[#0b0e17]/78 via-[#0b0e17]/60 to-[#0b0e17]/88 crt-overlay flex flex-col items-center justify-center p-2 sm:p-4 z-20 text-center overflow-y-auto">
+        <div id="start-screen"
+            class="absolute inset-0 bg-gradient-to-b from-[#0b0e17]/78 via-[#0b0e17]/60 to-[#0b0e17]/88 crt-overlay flex flex-col items-center justify-center p-2 sm:p-4 z-20 text-center overflow-y-auto">
             <div class="w-full max-w-lg flex flex-col items-center justify-center my-auto py-1">
                 <!-- 頂部街機資訊欄 -->
                 <div class="w-full flex items-center justify-between px-1 mb-1.5 text-[10px] sm:text-xs font-black">
@@ -186,10 +221,12 @@
                         STAGE 01 : 放學後走廊
                     </span>
                     <div class="flex items-center gap-1.5">
-                        <button id="open-leaderboard-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-zinc-950 px-2.5 py-0.5 rounded border-2 border-zinc-950 font-black text-[10px] sm:text-xs cursor-pointer shadow">
+                        <button id="open-leaderboard-btn" type="button"
+                            class="bg-amber-500 hover:bg-amber-400 text-zinc-950 px-2.5 py-0.5 rounded border-2 border-zinc-950 font-black text-[10px] sm:text-xs cursor-pointer shadow">
                             🏆 排行榜
                         </button>
-                        <span class="bg-zinc-900/90 border-2 border-amber-400/80 text-amber-300 px-2.5 py-0.5 rounded pixel-font text-[9px] sm:text-[10px]">
+                        <span
+                            class="bg-zinc-900/90 border-2 border-amber-400/80 text-amber-300 px-2.5 py-0.5 rounded pixel-font text-[9px] sm:text-[10px]">
                             HI-SCORE <span id="menu-best-score">0</span>M
                         </span>
                     </div>
@@ -209,18 +246,24 @@
 
                 <!-- 雙模式選擇卡片 -->
                 <div class="grid grid-cols-2 gap-2.5 w-full mb-3">
-                    <button id="select-mode-teacher" type="button" class="mode-card selected bg-[#1e2438]/95 py-2.5 px-3 flex flex-col items-center justify-center cursor-pointer">
-                        <div class="text-[9px] font-black uppercase tracking-widest text-amber-400/85 mb-0.5">MODE A ・ 班導視角</div>
+                    <button id="select-mode-teacher" type="button"
+                        class="mode-card selected bg-[#1e2438]/95 py-2.5 px-3 flex flex-col items-center justify-center cursor-pointer">
+                        <div class="text-[9px] font-black uppercase tracking-widest text-amber-400/85 mb-0.5">MODE A ・
+                            班導視角</div>
                         <div class="text-sm sm:text-base font-black text-amber-300 leading-tight mb-1">逮住學生</div>
-                        <div class="bg-zinc-950/80 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded border border-zinc-700">
+                        <div
+                            class="bg-zinc-950/80 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded border border-zinc-700">
                             目標：抓滿 29 位
                         </div>
                     </button>
 
-                    <button id="select-mode-student" type="button" class="mode-card bg-[#1e2438]/95 py-2.5 px-3 flex flex-col items-center justify-center cursor-pointer">
-                        <div class="text-[9px] font-black uppercase tracking-widest text-sky-400/85 mb-0.5">MODE B ・ 學生視角</div>
+                    <button id="select-mode-student" type="button"
+                        class="mode-card bg-[#1e2438]/95 py-2.5 px-3 flex flex-col items-center justify-center cursor-pointer">
+                        <div class="text-[9px] font-black uppercase tracking-widest text-sky-400/85 mb-0.5">MODE B ・
+                            學生視角</div>
                         <div class="text-sm sm:text-base font-black text-sky-300 leading-tight mb-1">逃離班導</div>
-                        <div class="bg-zinc-950/80 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded border border-zinc-700">
+                        <div
+                            class="bg-zinc-950/80 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded border border-zinc-700">
                             目標：無盡極限跑酷
                         </div>
                     </button>
@@ -228,60 +271,74 @@
 
                 <!-- 學生性別角色切換列 (學生模式時可選男/女同學) -->
                 <div id="student-gender-picker" class="hidden w-full max-w-xs grid grid-cols-2 gap-2 mb-3">
-                    <button id="pick-boy-btn" type="button" class="mode-card selected bg-[#1e2438]/95 py-1.5 px-2 text-xs font-black text-sky-300 cursor-pointer">
+                    <button id="pick-boy-btn" type="button"
+                        class="mode-card selected bg-[#1e2438]/95 py-1.5 px-2 text-xs font-black text-sky-300 cursor-pointer">
                         👦 男同學 (暴龍俯衝)
                     </button>
-                    <button id="pick-girl-btn" type="button" class="mode-card bg-[#1e2438]/95 py-1.5 px-2 text-xs font-black text-pink-300 cursor-pointer">
+                    <button id="pick-girl-btn" type="button"
+                        class="mode-card bg-[#1e2438]/95 py-1.5 px-2 text-xs font-black text-pink-300 cursor-pointer">
                         👧 女同學 (極速加速)
                     </button>
                 </div>
 
                 <!-- 玩家姓名輸入框 -->
                 <div class="w-full max-w-xs mb-2.5">
-                    <div class="flex items-center bg-[#101524]/95 border-2 border-amber-400/80 rounded px-2.5 py-1.5 shadow-inner">
+                    <div
+                        class="flex items-center bg-[#101524]/95 border-2 border-amber-400/80 rounded px-2.5 py-1.5 shadow-inner">
                         <span class="text-xs font-black text-amber-300 mr-2 whitespace-nowrap">玩家姓名</span>
-                        <input id="player-name-input" type="text" maxlength="10" placeholder="輸入你的名字..." class="w-full bg-transparent text-white text-xs sm:text-sm font-black focus:outline-none placeholder-slate-500" autocomplete="off">
+                        <input id="player-name-input" type="text" maxlength="10" placeholder="輸入你的名字..."
+                            class="w-full bg-transparent text-white text-xs sm:text-sm font-black focus:outline-none placeholder-slate-500"
+                            autocomplete="off">
                     </div>
                 </div>
 
                 <!-- 開始按鈕 -->
-                <button id="start-btn" type="button" class="w-full max-w-xs py-2.5 sm:py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs sm:text-base tracking-wider pixel-btn animate-soft-glow cursor-pointer">
+                <button id="start-btn" type="button"
+                    class="w-full max-w-xs py-2.5 sm:py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs sm:text-base tracking-wider pixel-btn animate-soft-glow cursor-pointer">
                     START GAME ▶
                 </button>
             </div>
         </div>
 
         <!-- 排行榜彈窗 -->
-        <div id="leaderboard-modal" class="hidden absolute inset-0 bg-[#0b0e17]/92 crt-overlay flex flex-col items-center justify-center p-3 sm:p-4 z-30 text-center">
-            <div class="w-full max-w-md bg-[#181f33] border-4 border-amber-400 p-3.5 sm:p-5 pixel-box flex flex-col max-h-[88vh]">
+        <div id="leaderboard-modal"
+            class="hidden absolute inset-0 bg-[#0b0e17]/92 crt-overlay flex flex-col items-center justify-center p-3 sm:p-4 z-30 text-center">
+            <div
+                class="w-full max-w-md bg-[#181f33] border-4 border-amber-400 p-3.5 sm:p-5 pixel-box flex flex-col max-h-[88vh]">
                 <div class="flex items-center justify-between border-b-2 border-slate-700 pb-2 mb-2.5">
                     <div class="flex items-center gap-2">
                         <span class="text-lg">🏆</span>
                         <h2 class="text-base sm:text-lg font-black text-amber-300 tracking-wider">深夜走廊榮譽榜</h2>
                     </div>
-                    <button id="close-leaderboard-btn" type="button" class="bg-rose-600 hover:bg-rose-500 text-white w-7 h-7 rounded border-2 border-zinc-950 font-black text-xs cursor-pointer">
+                    <button id="close-leaderboard-btn" type="button"
+                        class="bg-rose-600 hover:bg-rose-500 text-white w-7 h-7 rounded border-2 border-zinc-950 font-black text-xs cursor-pointer">
                         ✕
                     </button>
                 </div>
 
                 <!-- 榜單模式切換分頁 -->
                 <div class="grid grid-cols-2 gap-2 mb-2.5">
-                    <button id="lb-tab-teacher" type="button" class="mode-card selected bg-[#1e2438] py-1.5 text-xs font-black text-amber-300 cursor-pointer">
+                    <button id="lb-tab-teacher" type="button"
+                        class="mode-card selected bg-[#1e2438] py-1.5 text-xs font-black text-amber-300 cursor-pointer">
                         班導視角 (逮住學生)
                     </button>
-                    <button id="lb-tab-student" type="button" class="mode-card bg-[#1e2438] py-1.5 text-xs font-black text-sky-300 cursor-pointer">
+                    <button id="lb-tab-student" type="button"
+                        class="mode-card bg-[#1e2438] py-1.5 text-xs font-black text-sky-300 cursor-pointer">
                         學生視角 (逃離班導)
                     </button>
                 </div>
 
                 <!-- 雲端連線狀態指示列 -->
-                <div id="cloud-status-banner" class="mb-2 px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-amber-300 flex items-center justify-between">
+                <div id="cloud-status-banner"
+                    class="mb-2 px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-amber-300 flex items-center justify-between">
                     <span id="cloud-status-text">⏳ 正在連線至雲端排行榜...</span>
-                    <button id="retry-cloud-btn" type="button" class="hidden bg-amber-500 text-zinc-950 px-2 py-0.5 rounded font-black cursor-pointer">重試</button>
+                    <button id="retry-cloud-btn" type="button"
+                        class="hidden bg-amber-500 text-zinc-950 px-2 py-0.5 rounded font-black cursor-pointer">重試</button>
                 </div>
 
                 <!-- 排行榜列表 -->
-                <div id="leaderboard-list" class="flex-1 overflow-y-auto bg-[#101524] border-2 border-zinc-900 rounded p-2 space-y-1.5 text-left min-h-[180px]">
+                <div id="leaderboard-list"
+                    class="flex-1 overflow-y-auto bg-[#101524] border-2 border-zinc-900 rounded p-2 space-y-1.5 text-left min-h-[180px]">
                     <div class="text-center text-slate-400 text-xs py-8 font-bold">載入戰績中...</div>
                 </div>
 
@@ -292,30 +349,38 @@
         </div>
 
         <!-- 暫停畫面 -->
-        <div id="pause-screen" class="hidden absolute inset-0 bg-[#0b0e17]/85 flex flex-col items-center justify-center p-4 z-20 text-center">
-            <h2 class="pixel-font text-2xl sm:text-3xl text-amber-400 mb-5" style="text-shadow: 3px 3px 0 #000;">PAUSED</h2>
+        <div id="pause-screen"
+            class="hidden absolute inset-0 bg-[#0b0e17]/85 flex flex-col items-center justify-center p-4 z-20 text-center">
+            <h2 class="pixel-font text-2xl sm:text-3xl text-amber-400 mb-5" style="text-shadow: 3px 3px 0 #000;">PAUSED
+            </h2>
             <div class="flex gap-3 w-full max-w-xs">
-                <button id="resume-btn" type="button" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn">
+                <button id="resume-btn" type="button"
+                    class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn">
                     繼續追逐
                 </button>
-                <button id="quit-btn" type="button" class="flex-1 py-3 bg-slate-600 hover:bg-slate-500 text-white font-black text-xs sm:text-sm pixel-btn">
+                <button id="quit-btn" type="button"
+                    class="flex-1 py-3 bg-slate-600 hover:bg-slate-500 text-white font-black text-xs sm:text-sm pixel-btn">
                     回主選單
                 </button>
             </div>
         </div>
 
         <!-- 遊戲結算畫面 -->
-        <div id="gameover-screen" class="hidden absolute inset-0 bg-[#0b0e17]/92 crt-overlay flex flex-col items-center justify-center p-3 sm:p-4 z-20 text-center overflow-y-auto">
-            <div id="gameover-card" class="w-full max-w-md bg-[#181f33] border-4 border-amber-400 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto">
+        <div id="gameover-screen"
+            class="hidden absolute inset-0 bg-[#0b0e17]/92 crt-overlay flex flex-col items-center justify-center p-3 sm:p-4 z-20 text-center overflow-y-auto">
+            <div id="gameover-card"
+                class="w-full max-w-md bg-[#181f33] border-4 border-amber-400 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto">
                 <!-- 頂部狀態標籤 -->
-                <div id="gameover-badge" class="px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-emerald-400 text-zinc-950">
+                <div id="gameover-badge"
+                    class="px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-emerald-400 text-zinc-950">
                     STAGE CLEAR ・ 任務達成
                 </div>
 
                 <!-- 16-Bit 像素獎盃 / 警示徽章 -->
                 <div id="gameover-emblem" class="mb-1"></div>
 
-                <h2 id="gameover-title" class="pixel-font text-2xl sm:text-4xl text-emerald-400 mb-1" style="text-shadow: 3px 3px 0 #000;">
+                <h2 id="gameover-title" class="pixel-font text-2xl sm:text-4xl text-emerald-400 mb-1"
+                    style="text-shadow: 3px 3px 0 #000;">
                     VICTORY!
                 </h2>
 
@@ -327,7 +392,8 @@
                 <div class="bg-[#101524] p-2.5 sm:p-3.5 border-2 border-zinc-900 rounded w-full mb-3.5">
                     <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5 px-1">
                         <span class="text-[11px] font-black text-slate-400">綜合表現評價</span>
-                        <span id="gameover-rank" class="pixel-font text-xs sm:text-sm text-amber-400 bg-amber-950/80 border border-amber-500/50 px-2 py-0.5 rounded">
+                        <span id="gameover-rank"
+                            class="pixel-font text-xs sm:text-sm text-amber-400 bg-amber-950/80 border border-amber-500/50 px-2 py-0.5 rounded">
                             RANK S
                         </span>
                     </div>
@@ -342,25 +408,31 @@
                         </div>
                         <div class="bg-[#182036] p-2 rounded border border-slate-800">
                             <p id="stat-third-label" class="text-[10px] text-slate-400 font-bold mb-0.5">捕獲同學</p>
-                            <p class="pixel-font text-xs sm:text-sm text-emerald-400"><span id="catch-count">0</span>/29</p>
+                            <p class="pixel-font text-xs sm:text-sm text-emerald-400"><span id="catch-count">0</span>/29
+                            </p>
                         </div>
                     </div>
                     <!-- 本局玩家與名次顯示 -->
-                    <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between px-1 text-xs font-black">
-                        <span class="text-slate-300">挑戰者：<span id="gameover-player-name" class="text-amber-300">無名氏</span></span>
+                    <div
+                        class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between px-1 text-xs font-black">
+                        <span class="text-slate-300">挑戰者：<span id="gameover-player-name"
+                                class="text-amber-300">無名氏</span></span>
                         <span id="gameover-rank-pos" class="text-emerald-300">計算排名中...</span>
                     </div>
                 </div>
 
                 <!-- 底部操作按鈕 -->
                 <div class="flex gap-2 w-full">
-                    <button id="restart-btn" type="button" class="flex-1 py-2.5 sm:py-3 bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs sm:text-sm pixel-btn cursor-pointer">
+                    <button id="restart-btn" type="button"
+                        class="flex-1 py-2.5 sm:py-3 bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs sm:text-sm pixel-btn cursor-pointer">
                         再挑戰 ↻
                     </button>
-                    <button id="gameover-lb-btn" type="button" class="flex-1 py-2.5 sm:py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn cursor-pointer">
+                    <button id="gameover-lb-btn" type="button"
+                        class="flex-1 py-2.5 sm:py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn cursor-pointer">
                         看排行榜 🏆
                     </button>
-                    <button id="back-menu-btn" type="button" class="flex-1 py-2.5 sm:py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs sm:text-sm pixel-btn cursor-pointer">
+                    <button id="back-menu-btn" type="button"
+                        class="flex-1 py-2.5 sm:py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs sm:text-sm pixel-btn cursor-pointer">
                         回主頁
                     </button>
                 </div>
@@ -368,22 +440,27 @@
         </div>
 
         <!-- 手機橫向掌機雙手操作按鈕區 -->
-        <div id="touch-controls" class="hidden absolute bottom-3 left-0 right-0 px-4 sm:px-8 flex justify-between items-end pointer-events-none z-10 safe-area-container">
-            <button id="btn-slide" type="button" class="pointer-events-auto w-24 sm:w-28 h-14 sm:h-16 bg-sky-600/90 active:bg-sky-500 text-white font-black text-xs sm:text-sm pixel-btn flex flex-col items-center justify-center">
+        <div id="touch-controls"
+            class="hidden absolute bottom-3 left-0 right-0 px-4 sm:px-8 flex justify-between items-end pointer-events-none z-10 safe-area-container">
+            <button id="btn-slide" type="button"
+                class="pointer-events-auto w-24 sm:w-28 h-14 sm:h-16 bg-sky-600/90 active:bg-sky-500 text-white font-black text-xs sm:text-sm pixel-btn flex flex-col items-center justify-center">
                 <span class="text-base sm:text-lg leading-none">⬇</span>
                 <span>滑鏟</span>
             </button>
 
             <div class="pointer-events-auto flex items-end gap-2.5 sm:gap-3">
-                <button id="btn-skill" type="button" class="relative w-24 sm:w-28 h-14 sm:h-16 bg-purple-600/95 active:bg-purple-500 text-white font-black text-[11px] sm:text-xs pixel-btn flex flex-col items-center justify-center overflow-hidden">
-                    <div id="skill-cd-overlay" class="hidden absolute inset-0 bg-zinc-950/80 flex items-center justify-center pixel-font text-xs text-amber-300">
+                <button id="btn-skill" type="button"
+                    class="relative w-24 sm:w-28 h-14 sm:h-16 bg-purple-600/95 active:bg-purple-500 text-white font-black text-[11px] sm:text-xs pixel-btn flex flex-col items-center justify-center overflow-hidden">
+                    <div id="skill-cd-overlay"
+                        class="hidden absolute inset-0 bg-zinc-950/80 flex items-center justify-center pixel-font text-xs text-amber-300">
                         7.0
                     </div>
                     <span id="skill-icon" class="text-base sm:text-lg leading-none">📢</span>
                     <span id="skill-name">過來！</span>
                 </button>
 
-                <button id="btn-jump" type="button" class="w-24 sm:w-28 h-14 sm:h-16 bg-amber-500/95 active:bg-amber-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn flex flex-col items-center justify-center">
+                <button id="btn-jump" type="button"
+                    class="w-24 sm:w-28 h-14 sm:h-16 bg-amber-500/95 active:bg-amber-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn flex flex-col items-center justify-center">
                     <span class="text-base sm:text-lg leading-none">⬆</span>
                     <span>跳躍 x2</span>
                 </button>
@@ -502,7 +579,7 @@
             }
         }
 
-        window.saveScoreToCloud = async function(record) {
+        window.saveScoreToCloud = async function (record) {
             if (!db) await initLeaderboardCloud();
             if (!db || !currentUser) return null;
 
@@ -526,7 +603,7 @@
             }
         };
 
-        window.getCloudRecords = function() {
+        window.getCloudRecords = function () {
             return cloudRecords;
         };
 
@@ -575,7 +652,7 @@
                     gain.connect(this.ctx.destination);
                     osc.start();
                     osc.stop(this.ctx.currentTime + duration);
-                } catch (e) {}
+                } catch (e) { }
             }
             playJump(isDouble = false) {
                 this.playTone(isDouble ? 360 : 220, isDouble ? 680 : 440, 0.13, 'square', 0.08);
@@ -1658,7 +1735,7 @@
             return filtered;
         }
 
-        window.refreshLeaderboardUI = function() {
+        window.refreshLeaderboardUI = function () {
             const listEl = document.getElementById('leaderboard-list');
             if (!listEl) return;
 
@@ -2593,4 +2670,5 @@
         };
     </script>
 </body>
+
 </html>
