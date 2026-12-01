@@ -1,0 +1,583 @@
+# 跑跑曾老師（Tseng Runner）— 程式架構規劃
+
+**文件版本：** 1.0  
+**專案名稱：** Tseng Runner  
+**技術架構：** HTML5 Canvas + JavaScript ES Modules + Firebase  
+**目前分支：** `develop`  
+**文件狀態：** 架構規劃與程式盤點階段
+
+---
+
+## 一、專案概述
+
+本專案是一款以校園為主題的 2D 像素風格跑酷遊戲，使用 HTML5 Canvas 負責遊戲畫面繪製，JavaScript 負責遊戲邏輯，Firebase 提供雲端排行榜及使用者驗證功能。
+
+遊戲包含兩種主要模式：
+
+- **老師模式：** 逮住學生。
+- **學生模式：** 逃離班導。
+
+其他功能包括：
+
+- 角色選擇
+- 遊戲音效
+- 技能系統
+- 障礙物與道具
+- 遊戲暫停與結算
+- 本機最佳紀錄
+- Firebase 雲端排行榜
+- 即時排行榜更新
+- 手機觸控操作
+
+目前遊戲程式主要集中在 `PUBLIC/index.html`，JavaScript、CSS 與 HTML 尚未完全分離。
+
+本次重構的主要目標是將單一大型 HTML 檔案逐步拆分成職責明確、容易維護及擴充的模組。
+
+## 二、重構目標
+
+1. 將 HTML、CSS、JavaScript 分離。
+2. 將遊戲功能拆分為獨立模組。
+3. 使用 JavaScript ES Modules 管理程式依賴。
+4. 降低全域變數與 `window` API 的使用。
+5. 將 Firebase 資料處理與 UI 顯示分離。
+6. 保留現有遊戲功能及操作方式。
+7. 保留 Firebase Authentication 與 Firestore 排行榜功能。
+8. 提高程式碼可讀性、可測試性與可維護性。
+9. 為未來新增遊戲模式、角色及功能預留擴充空間。
+
+## 三、目標資料夾結構
+
+以下為目前規劃的目標架構，尚未正式建立。
+
+```text
+PUBLIC/
+├── index.html
+├── 404.html
+├── css/
+│   ├── style.css
+│   ├── menu.css
+│   └── game.css
+│
+└── js/
+    ├── main.js
+    │
+    ├── core/
+    │   ├── canvas.js
+    │   ├── resize.js
+    │   └── game-loop.js
+    │
+    ├── firebase/
+    │   ├── config.js
+    │   ├── auth.js
+    │   ├── leaderboard.js
+    │   └── index.js
+    │
+    ├── game/
+    │   ├── game-state.js
+    │   ├── game-config.js
+    │   ├── game.js
+    │   ├── game-initializer.js
+    │   ├── physics.js
+    │   ├── collision.js
+    │   ├── game-rules.js
+    │   ├── result-calculator.js
+    │   └── systems/
+    │       ├── skill-system.js
+    │       ├── spawn-system.js
+    │       ├── obstacle-system.js
+    │       ├── capture-system.js
+    │       ├── teacher-chase.js
+    │       ├── teacher-rage.js
+    │       └── milestone-system.js
+    │
+    ├── entities/
+    │   ├── runner-entity.js
+    │   ├── obstacle.js
+    │   └── collectible.js
+    │
+    ├── graphics/
+    │   ├── pixel-art.js
+    │   ├── character-sprites.js
+    │   ├── object-sprites.js
+    │   ├── background.js
+    │   ├── speech-bubble.js
+    │   └── renderer.js
+    │
+    ├── effects/
+    │   ├── particle-system.js
+    │   ├── afterimage-system.js
+    │   └── floating-text-system.js
+    │
+    ├── audio/
+    │   └── sound-engine.js
+    │
+    ├── input/
+    │   ├── actions.js
+    │   ├── keyboard.js
+    │   ├── touch-controls.js
+    │   └── event-bindings.js
+    │
+    ├── services/
+    │   ├── leaderboard-service.js
+    │   └── record-service.js
+    │
+    ├── ui/
+    │   ├── dom-elements.js
+    │   ├── menu.js
+    │   ├── hud.js
+    │   ├── leaderboard-ui.js
+    │   ├── gameover.js
+    │   └── cloud-status.js
+    │
+    └── utils/
+        └── html.js
+
+```
+
+## 四、各模組職責
+
+### 4.1 主程式
+
+**`main.js`**
+
+負責整個遊戲的初始化與模組整合。
+
+主要職責：
+
+- 載入並初始化各模組。
+- 建立遊戲所需的物件。
+- 初始化音效系統。
+- 初始化 Firebase。
+- 綁定 UI 事件。
+- 啟動遊戲主迴圈。
+
+主程式不應直接承擔大量遊戲運算或 Canvas 繪圖工作。
+
+### 4.2 Firebase 模組
+
+**`firebase/config.js`**
+
+管理 Firebase 設定。
+
+**`firebase/auth.js`**
+
+負責：
+
+- Firebase Authentication 初始化。
+- 匿名登入。
+- Custom Token 登入。
+- 使用者登入狀態管理。
+
+**`firebase/leaderboard.js`**
+
+負責：
+
+- Firestore 排行榜資料讀取。
+- 排行榜資料寫入。
+- 即時資料監聽。
+- 排行榜監聽器取消訂閱。
+- 雲端資料重新整理。
+
+**`firebase/index.js`**
+
+統一匯出 Firebase 模組需要公開的功能。
+
+設計原則：
+
+Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面更新應交由 UI 模組負責。
+
+需保留目前的 Firestore collection 路徑：
+
+`artifacts/{appId}/public/data/leaderboard`
+
+以及既有排行榜資料欄位，避免重構造成舊資料無法讀取。
+
+### 4.3 音效模組
+
+**`audio/sound-engine.js`**
+
+負責遊戲所有音效的產生與播放。
+
+目前使用 Web Audio API，不需要額外的音效套件。
+
+主要類別：
+
+`SoundEngine`
+
+目前包含以下方法：
+
+| 方法                | 功能             |
+| ------------------- | ---------------- |
+| `init()`            | 初始化音訊環境   |
+| `toggleMute()`      | 切換靜音         |
+| `playTone()`        | 播放指定音調     |
+| `playJump()`        | 跳躍音效         |
+| `playSlide()`       | 滑行音效         |
+| `playCollect()`     | 收集道具音效     |
+| `playCatchImpact()` | 捕捉成功音效     |
+| `playSkill()`       | 技能音效         |
+| `playFever()`       | 狂熱模式音效     |
+| `playVictory()`     | 勝利音效         |
+| `playRageWarning()` | 老師暴走警告音效 |
+| `playCrash()`       | 碰撞音效         |
+
+音效模組不應依賴遊戲狀態或角色物件。
+
+### 4.4 圖像素材與繪圖模組
+
+**`graphics/pixel-art.js`**
+
+負責：
+
+- `drawPixelMatrix()`
+- 將字元矩陣轉換成 Canvas 像素圖。
+
+**`graphics/character-sprites.js`**
+
+集中管理角色素材：
+
+- `TEACHER_PALETTE`
+- `TEACHER_RUN_1`
+- `TEACHER_RUN_2`
+- `TEACHER_SLIDE`
+- `STUDENT_PALETTE`
+- `STUDENT_RUN_1`
+- `STUDENT_RUN_2`
+- `STUDENT_SLIDE`
+- `GIRL_STUDENT_PALETTE`
+- `GIRL_RUN_1`
+- `GIRL_RUN_2`
+- `GIRL_SLIDE`
+- `STUDENT_DINO_1`
+- `STUDENT_DINO_2`
+
+**`graphics/object-sprites.js`**
+
+集中管理障礙物與道具素材：
+
+- `OBSTACLE_PALETTE`
+- `PIXEL_BAG`
+- `PIXEL_DESK`
+- `PIXEL_PAPERS`
+- `PIXEL_PLANE`
+- `PIXEL_LIGHTNING`
+
+**`graphics/renderer.js`**
+
+負責 Canvas 畫面繪製。
+
+預計管理：
+
+- 遊戲背景。
+- 角色。
+- 障礙物。
+- 收集道具。
+- 粒子效果。
+- 特殊視覺效果。
+- 其他遊戲畫面元素。
+
+實際職責仍需依照後續 `render()` 函式的內容確認。
+
+### 4.5 遊戲實體模組
+
+**`entities/runner-entity.js`**
+
+管理角色實體。
+
+預計負責：
+
+- 角色位置與尺寸。
+- 角色速度。
+- 跳躍與滑行狀態。
+- 角色動畫狀態。
+- 碰撞箱。
+- 角色繪製。
+
+**`entities/obstacle.js`**
+
+管理障礙物。
+
+**`entities/collectible.js`**
+
+管理可收集道具。
+
+各實體應盡可能透過建構子接收必要參數，減少直接讀取全域遊戲狀態的情況。
+
+### 4.6 遊戲核心模組
+
+**`game/game-state.js`**
+
+集中管理遊戲狀態。
+
+目前已知遊戲狀態：
+
+- `START`
+- `PLAYING`
+- `PAUSED`
+- `GAMEOVER`
+
+**`game/game.js`**
+
+負責遊戲核心流程：
+
+- 遊戲開始。
+- 遊戲結束。
+- 遊戲更新。
+- 遊戲主迴圈。
+- 遊戲物件管理。
+- 遊戲模式管理。
+
+**`game/physics.js`**
+
+集中管理物理運算，例如角色移動、重力及跳躍。
+
+**`game/collision.js`**
+
+集中管理碰撞判定。
+
+目前已知有 `checkAABB()`，實際是否需要獨立成模組，需待完整盤點後確認。
+
+### 4.7 輸入控制模組
+
+**`input/controls.js`**
+
+負責處理玩家輸入：
+
+- 鍵盤操作。
+- 滑鼠操作。
+- 手機觸控操作。
+- 跳躍。
+- 滑行。
+- 技能使用。
+- 暫停與恢復。
+
+應將輸入事件與遊戲核心邏輯分離。
+
+### 4.8 UI 模組
+
+**`ui/menu.js`**
+
+負責：
+
+- 開始畫面。
+- 遊戲模式選擇。
+- 角色性別選擇。
+- 玩家名稱輸入。
+
+**`ui/hud.js`**
+
+負責：
+
+- 分數顯示。
+- 模式標籤。
+- 角色生命值。
+- 追逐進度。
+- 能量條。
+- 技能冷卻顯示。
+
+**`ui/leaderboard-ui.js`**
+
+負責：
+
+- 排行榜視窗。
+- 排行榜模式切換。
+- 排行榜資料呈現。
+- 本機與雲端排行榜整合顯示。
+
+**`ui/gameover.js`**
+
+負責：
+
+- 遊戲結算畫面。
+- 最終分數。
+- 最佳紀錄。
+- 排名資訊。
+- 重新開始及返回選單。
+
+**`ui/cloud-status.js`**
+
+負責：
+
+- 雲端連線狀態。
+- 錯誤訊息。
+- 重新連線按鈕。
+- Firebase 狀態顯示。
+
+## 五、目前已盤點的原始程式結構
+
+目前原始程式主要集中於 `PUBLIC/index.html`。
+
+| 原始程式區段    | 內容                        | 盤點狀態   |
+| --------------- | --------------------------- | ---------- |
+| HTML DOM        | 遊戲畫面、選單、排行榜、HUD | 已盤點     |
+| Firebase Script | 驗證、Firestore、排行榜     | 已盤點     |
+| SoundEngine     | Web Audio API 音效系統      | 已盤點     |
+| Pixel Art       | 角色、障礙物、道具素材      | 已盤點     |
+| Entity Classes  | 角色、障礙物、收集道具      | 待完整盤點 |
+| Game State      | 遊戲狀態與全域變數          | 初步盤點   |
+| Game Logic      | 更新、碰撞、生成與遊戲流程  | 待完整盤點 |
+| Renderer        | Canvas 繪圖                 | 待完整盤點 |
+| Input           | 鍵盤及手機操作              | 待完整盤點 |
+| UI Events       | 按鈕與畫面事件              | 初步盤點   |
+
+## 六、目前已知的跨模組依賴
+
+目前 Firebase 與遊戲主程式透過 `window` 交換功能：
+
+| API                           | 提供方   | 使用方    |
+| ----------------------------- | -------- | --------- |
+| `window.saveScoreToCloud`     | Firebase | Game      |
+| `window.getCloudRecords`      | Firebase | Game      |
+| `window.refreshCloudNow`      | Firebase | Game / UI |
+| `window.retryCloudConnect`    | Firebase | Game / UI |
+| `window.refreshLeaderboardUI` | Game     | Firebase  |
+
+未來應逐步改用 ES Modules 的 `import` 與 `export` 管理依賴。
+
+不過，重構時必須保留 Firebase 執行環境可能注入的設定：
+
+- `__firebase_config`
+- `__app_id`
+- `__initial_auth_token`
+
+這些設定屬於目前執行環境的整合介面，不應在重構時直接移除。
+
+## 七、重構原則
+
+### 7.1 保留原有功能
+
+重構的第一目標是改變程式組織方式，而不是改變遊戲玩法。
+
+除非經過確認，否則不應任意修改：
+
+- 角色移動速度。
+- 碰撞判定。
+- 遊戲難度。
+- 技能效果。
+- 分數計算。
+- 排行榜資料格式。
+- 音效播放時機。
+
+### 7.2 採取漸進式重構
+
+不一次搬移整個大型 HTML 檔案。
+
+每次只處理一個模組：
+
+1. 建立模組檔案。
+2. 搬移原始程式碼。
+3. 加入 `export` 與 `import`。
+4. 修改原始載入方式。
+5. 執行遊戲測試。
+6. 確認功能正常。
+7. Git commit。
+8. 再進行下一個模組。
+
+### 7.3 避免循環依賴
+
+模組之間應盡量維持單向依賴。
+
+例如：
+
+- `entities` 可以使用 `graphics`。
+- `game` 可以管理 `entities`。
+- `ui` 可以呼叫 `game` 提供的公開操作。
+- `firebase` 不應直接依賴遊戲畫面 DOM。
+
+若發現兩個模組互相引用，應重新檢查職責分配。
+
+### 7.4 控制全域變數
+
+逐步將原本的全域變數整理成明確的狀態物件或模組內部變數。
+
+不應為了方便而讓所有模組都能直接修改所有遊戲狀態。
+
+### 7.5 保留 Firebase 資料相容性
+
+重構過程中不得任意改動 Firestore collection 路徑及排行榜資料欄位。
+
+應避免測試程式大量寫入正式排行榜資料。
+
+## 八、建議重構順序
+
+| 階段 | 工作項目               | 優先程度 |
+| ---- | ---------------------- | -------- |
+| 1    | 建立目標資料夾結構     | 高       |
+| 2    | 拆分音效模組           | 高       |
+| 3    | 拆分像素圖像素材       | 高       |
+| 4    | 拆分圖像繪製函式       | 高       |
+| 5    | 拆分遊戲實體類別       | 高       |
+| 6    | 整理遊戲狀態與核心邏輯 | 高       |
+| 7    | 拆分 Canvas Renderer   | 高       |
+| 8    | 拆分輸入控制           | 中       |
+| 9    | 拆分 UI 模組           | 中       |
+| 10   | 拆分 Firebase 模組     | 中       |
+| 11   | 分離 CSS               | 中       |
+| 12   | 整合測試與清理全域變數 | 高       |
+
+實際順序仍須依完整依賴盤點調整，避免提前搬移造成循環依賴或功能中斷。
+
+## 九、測試與驗收標準
+
+每次模組重構後，至少確認：
+
+### 基本功能
+
+- [ ] 遊戲可以正常載入。
+- [ ] 開始畫面正常顯示。
+- [ ] 可以選擇遊戲模式。
+- [ ] 可以選擇角色。
+- [ ] 可以正常開始遊戲。
+- [ ] 角色移動正常。
+- [ ] 障礙物與道具正常生成。
+- [ ] 碰撞判定正常。
+- [ ] 技能正常運作。
+- [ ] 遊戲暫停與恢復正常。
+- [ ] 遊戲結算正常。
+
+### 音效
+
+- [ ] 音效初始化正常。
+- [ ] 跳躍、滑行及收集音效正常。
+- [ ] 特殊音效正常。
+- [ ] 靜音功能正常。
+
+### Firebase
+
+- [ ] 匿名登入正常。
+- [ ] 排行榜資料可以讀取。
+- [ ] 遊戲紀錄可以正常上傳。
+- [ ] 即時排行榜更新正常。
+- [ ] 雲端連線錯誤可以正常顯示。
+- [ ] 重新連線功能正常。
+
+### 相容性
+
+- [ ] 桌面瀏覽器正常。
+- [ ] 手機版畫面正常。
+- [ ] 手機觸控操作正常。
+- [ ] Firebase Hosting 部署正常。
+
+## 十、目前進度與後續工作
+
+目前仍處於程式架構分析階段，尚未開始正式拆分。
+
+已完成初步盤點：
+
+1. HTML DOM 結構。
+2. DOM 與 JavaScript 依賴。
+3. 全域宣告與函式。
+4. Firebase 模組。
+5. 音效系統。
+6. 像素圖像素材。
+
+接下來需要完成：
+
+1. `RunnerEntity`、`Obstacle`、`Collectible` 類別分析。
+2. 遊戲核心邏輯分析。
+3. Canvas Renderer 分析。
+4. 輸入事件分析。
+5. 完整模組依賴圖。
+6. 最終資料夾結構確認。
+
+**最終目標：** 在完整保留現有遊戲功能的前提下，將原本集中於單一 HTML 檔案的程式，逐步轉換為結構清楚、職責分離、容易維護與擴充的 JavaScript ES Modules 專案。
