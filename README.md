@@ -77,8 +77,10 @@ tseng-runner/
     ├── 404.html
     ├── index.html
     └── js/
-        └── audio/
-            └── sound-engine.js
+        ├── audio/
+        │   └── sound-engine.js
+        └── graphics/
+            └── pixel-art.js
 ```
 
 未來將持續把遊戲程式拆分為素材、遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組；音效模組已完成拆分，其餘模組持續重構。
