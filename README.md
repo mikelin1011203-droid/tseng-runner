@@ -65,7 +65,7 @@ Firebase 使用 CDN 載入 SDK，不需要透過 npm 安裝 Firebase 套件。
 
 ## 專案結構
 
-目前遊戲主要程式仍集中在 `public/index.html`，正在逐步進行模組化重構。
+目前遊戲主要程式仍集中在 `PUBLIC/index.html`，正在逐步進行模組化重構。
 
 ```text
 tseng-runner/
@@ -73,7 +73,7 @@ tseng-runner/
 ├── LICENSE
 ├── README.md
 ├── firebase.json
-└── public/
+└── PUBLIC/
     ├── 404.html
     └── index.html
 ```

@@ -29,7 +29,7 @@
 - 即時排行榜更新
 - 手機觸控操作
 
-目前遊戲程式主要集中在 `public/index.html`，JavaScript、CSS 與 HTML 尚未完全分離。
+目前遊戲程式主要集中在 `PUBLIC/index.html`，JavaScript、CSS 與 HTML 尚未完全分離。
 
 本次重構的主要目標是將單一大型 HTML 檔案逐步拆分成職責明確、容易維護及擴充的模組。
 
@@ -50,7 +50,7 @@
 以下為目前規劃的目標架構，尚未正式建立。
 
 ```text
-public/
+PUBLIC/
 ├── index.html
 ├── 404.html
 ├── css/
@@ -405,7 +405,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 
 ## 五、目前已盤點的原始程式結構
 
-目前原始程式主要集中於 `public/index.html`。
+目前原始程式主要集中於 `PUBLIC/index.html`。
 
 | 原始程式區段    | 內容                        | 盤點狀態   |
 | --------------- | --------------------------- | ---------- |
