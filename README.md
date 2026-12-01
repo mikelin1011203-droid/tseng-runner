@@ -94,7 +94,7 @@ tseng-runner/
 在專案根目錄執行：
 
 ```
-python3 -m http.server 8000 --directory public
+python3 -m http.server 8000 --directory PUBLIC
 ```
 
 接著開啟瀏覽器：
@@ -125,7 +125,7 @@ Firebase Web API Key 會出現在前端程式碼中，不應將它視為伺服�
 
 ## **部署**
 
-本專案已使用 `firebase.json` 將 Firebase Hosting 的公開目錄設定為 `public`。
+本專案已使用 `firebase.json` 將 Firebase Hosting 的公開目錄設定為 `PUBLIC`。
 
 安裝 Firebase CLI 並完成登入及專案設定後，可以使用：
 
