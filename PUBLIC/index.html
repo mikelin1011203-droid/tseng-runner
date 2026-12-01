@@ -614,27 +614,9 @@
 
     <script type="module">
         import { SoundEngine } from './js/audio/sound-engine.js';
-        const sfx = new SoundEngine();
+        import { drawPixelMatrix } from './js/graphics/pixel-art.js';
 
-        /**
-         * ==========================================
-         * 2. 16-Bit 像素矩陣精靈圖庫
-         * ==========================================
-         */
-        function drawPixelMatrix(ctx, matrix, palette, x, y, pixelSize) {
-            const px = Math.floor(x);
-            const py = Math.floor(y);
-            for (let row = 0; row < matrix.length; row++) {
-                const line = matrix[row];
-                for (let col = 0; col < line.length; col++) {
-                    const ch = line[col];
-                    if (ch !== '.' && palette[ch]) {
-                        ctx.fillStyle = palette[ch];
-                        ctx.fillRect(px + col * pixelSize, py + row * pixelSize, pixelSize, pixelSize);
-                    }
-                }
-            }
-        }
+        const sfx = new SoundEngine();
 
         const TEACHER_PALETTE = {
             'K': '#18181b',
