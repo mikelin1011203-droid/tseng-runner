@@ -80,10 +80,14 @@ tseng-runner/
         ├── audio/
         │   └── sound-engine.js
         └── graphics/
-            └── pixel-art.js
+            ├── pixel-art.js
+            ├── character-sprites.js
+            └── object-sprites.js
 ```
 
-未來將持續把遊戲程式拆分為素材、遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組；音效模組已完成拆分，其餘模組持續重構。
+目前已完成音效引擎、像素矩陣繪圖函式，以及角色、障礙物與道具 Sprite 素材的模組化。
+
+後續將持續拆分遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組。
 
 詳細規劃請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
