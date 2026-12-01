@@ -75,12 +75,15 @@ tseng-runner/
 ├── firebase.json
 └── PUBLIC/
     ├── 404.html
-    └── index.html
+    ├── index.html
+    └── js/
+        └── audio/
+            └── sound-engine.js
 ```
 
-未來預計將遊戲程式拆分為音效、素材、遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組。
+未來將持續把遊戲程式拆分為素材、遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組；音效模組已完成拆分，其餘模組持續重構。
 
-詳細規劃請參閱 [ARCHITECTURE.md](https://ARCHITECTURE.md?utm_source=chatgpt.com)。
+詳細規劃請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## **本機執行**
 
