@@ -617,7 +617,7 @@
         import { RunnerEntity } from './js/entities/runner-entity.js';
         import { Obstacle } from './js/entities/obstacle.js';
         import { Collectible } from './js/entities/collectible.js';
-        import { GAME_STATE } from './js/game/game-state.js';
+        import { GAME_STATE, createGameSession } from './js/game/game-state.js';
         import { checkAABB } from './js/game/collision.js';
         import { renderGameFrame } from './js/graphics/renderer.js';
 
@@ -663,9 +663,7 @@
         const skillNameEl = document.getElementById('skill-name');
         const skillCdOverlay = document.getElementById('skill-cd-overlay');
 
-        let gameState = GAME_STATE.START;
-        let selectedMode = 'TEACHER';
-        let selectedStudentGender = 'BOY';
+        const gameSession = createGameSession();
         let width = 800;
         let height = 450;
         let groundY = 360;
@@ -766,7 +764,7 @@
                 demoStudent.y = groundY - demoStudent.height;
             }
 
-            if (!rotateDismissed && height > width && gameState === GAME_STATE.PLAYING) {
+            if (!rotateDismissed && height > width && gameSession.status === GAME_STATE.PLAYING) {
                 rotateBanner.classList.remove('hidden');
             } else {
                 rotateBanner.classList.add('hidden');
@@ -809,7 +807,7 @@
 
 
         function selectMode(mode) {
-            selectedMode = mode;
+            gameSession.mode = mode;
             const btnTeacher = document.getElementById('select-mode-teacher');
             const btnStudent = document.getElementById('select-mode-student');
             const genderPicker = document.getElementById('student-gender-picker');
@@ -825,7 +823,7 @@
         }
 
         function selectStudentGender(gender) {
-            selectedStudentGender = gender;
+            gameSession.studentGender = gender;
             const btnBoy = document.getElementById('pick-boy-btn');
             const btnGirl = document.getElementById('pick-girl-btn');
             if (gender === 'BOY') {
@@ -845,19 +843,19 @@
         }
 
         function activateSkill() {
-            if (gameState !== GAME_STATE.PLAYING || skillCooldown > 0) return;
+            if (gameSession.status !== GAME_STATE.PLAYING || skillCooldown > 0) return;
 
-            skillCooldown = selectedMode === 'TEACHER' ? SKILL_MAX_CD_TEACHER : SKILL_MAX_CD_STUDENT;
-            skillActiveTimer = selectedMode === 'TEACHER' ? 2.6 : (selectedStudentGender === 'GIRL' ? 2.1 : 1.65);
+            skillCooldown = gameSession.mode === 'TEACHER' ? SKILL_MAX_CD_TEACHER : SKILL_MAX_CD_STUDENT;
+            skillActiveTimer = gameSession.mode === 'TEACHER' ? 2.6 : (gameSession.studentGender === 'GIRL' ? 2.1 : 1.65);
             speechBubbleTimer = 3.0;
             sfx.playSkill();
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 speechBubbleText = "回來寫札記！";
                 shockwaveX = player.x + player.width;
                 chaseGap = Math.max(4, chaseGap - 24);
                 spawnParticles(player.x + player.width, player.y + 20, '#f472b6', 10);
-            } else if (selectedStudentGender === 'GIRL') {
+            } else if (gameSession.studentGender === 'GIRL') {
                 speechBubbleText = "好刺激喔！全速衝刺！";
                 player.isGirlSpeedBoost = true;
                 chaseGap = Math.min(100, chaseGap + 14);
@@ -876,12 +874,12 @@
             sfx.init();
             const nameInputEl = document.getElementById('player-name-input');
             const rawName = nameInputEl ? nameInputEl.value.trim() : '';
-            playerName = rawName || (selectedMode === 'TEACHER' ? '熱血曾老師' : (selectedStudentGender === 'GIRL' ? '疾風女同學' : '暴龍男同學'));
+            playerName = rawName || (gameSession.mode === 'TEACHER' ? '熱血曾老師' : (gameSession.studentGender === 'GIRL' ? '疾風女同學' : '暴龍男同學'));
             if (nameInputEl && !rawName) {
                 nameInputEl.value = playerName;
             }
 
-            gameState = GAME_STATE.PLAYING;
+            gameSession.status = GAME_STATE.PLAYING;
             isGameOverHandled = false;
             resizeCanvas();
 
@@ -890,7 +888,7 @@
             catchCooldown = 0;
             teacherHp = TEACHER_MAX_HP;
             teacherBannerTimer = 0;
-            chaseGap = selectedMode === 'TEACHER' ? 42 : 34;
+            chaseGap = gameSession.mode === 'TEACHER' ? 42 : 34;
             milestoneBannerTimer = 0;
             highestMilestoneReached = 0;
             hasShield = false;
@@ -920,7 +918,7 @@
             floatingTexts = [];
             spawnTimer = 0.9;
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 const initialGender = getCurrentTargetStudentGender(0);
                 player = new RunnerEntity('TEACHER', groundY, Math.min(130, width * 0.16));
                 npc = new RunnerEntity('STUDENT', groundY, player.x + 180, initialGender);
@@ -935,12 +933,12 @@
                 npcSpeechBubbleText = initialGender === 'BOY' ? '我不想寫札記！' : '好刺激喔！';
                 npcSpeechBubbleTimer = 2.8;
             } else {
-                player = new RunnerEntity('STUDENT', groundY, Math.min(240, width * 0.30), selectedStudentGender);
+                player = new RunnerEntity('STUDENT', groundY, Math.min(240, width * 0.30), gameSession.studentGender);
                 npc = new RunnerEntity('TEACHER', groundY, player.x - 120);
                 hudModeBadge.textContent = '無盡逃離';
-                hudStudentLabel.textContent = selectedStudentGender === 'BOY' ? '男同學' : '女同學';
+                hudStudentLabel.textContent = gameSession.studentGender === 'BOY' ? '男同學' : '女同學';
                 teacherHpBox.classList.add('hidden');
-                if (selectedStudentGender === 'GIRL') {
+                if (gameSession.studentGender === 'GIRL') {
                     skillIconEl.textContent = '⚡';
                     skillNameEl.textContent = '加速';
                 } else {
@@ -1072,7 +1070,7 @@
         }
 
         function openLeaderboard(defaultTab) {
-            activeLbTab = defaultTab || selectedMode;
+            activeLbTab = defaultTab || gameSession.mode;
             const tabT = document.getElementById('lb-tab-teacher');
             const tabS = document.getElementById('lb-tab-student');
             if (activeLbTab === 'TEACHER') {
@@ -1090,9 +1088,9 @@
         }
 
         async function endGame(isVictory, reasonText) {
-            if (isGameOverHandled || gameState !== GAME_STATE.PLAYING) return;
+            if (isGameOverHandled || gameSession.status !== GAME_STATE.PLAYING) return;
             isGameOverHandled = true;
-            gameState = GAME_STATE.GAMEOVER;
+            gameSession.status = GAME_STATE.GAMEOVER;
 
             const finalMeters = Math.floor(distance);
             if (finalMeters > bestScore) {
@@ -1101,7 +1099,7 @@
             const menuBestEl = document.getElementById('menu-best-score');
             if (menuBestEl) menuBestEl.textContent = bestScore;
 
-            const progressVal = selectedMode === 'TEACHER'
+            const progressVal = gameSession.mode === 'TEACHER'
                 ? catchCount
                 : highestMilestoneReached;
 
@@ -1109,8 +1107,8 @@
             const newRecord = {
                 clientRecordId: latestRecordId,
                 name: playerName || '無名玩家',
-                mode: selectedMode,
-                gender: selectedStudentGender,
+                mode: gameSession.mode,
+                gender: gameSession.studentGender,
                 isVictory: Boolean(isVictory),
                 progress: progressVal,
                 distance: finalMeters,
@@ -1127,11 +1125,11 @@
             const thirdLabelEl = document.getElementById('stat-third-label');
             const catchCountEl = document.getElementById('catch-count');
 
-            const isHighRecordStudent = (selectedMode === 'STUDENT' && finalMeters >= 350);
+            const isHighRecordStudent = (gameSession.mode === 'STUDENT' && finalMeters >= 350);
 
             if (isVictory || isHighRecordStudent) {
                 cardEl.className = 'w-full max-w-md bg-gradient-to-b from-[#172826] to-[#121929] border-4 border-emerald-400 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto';
-                badgeEl.textContent = selectedMode === 'TEACHER' ? 'PERFECT CATCH ・ 全班留下' : 'LEGEND RUNNER ・ 傳說紀錄';
+                badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'PERFECT CATCH ・ 全班留下' : 'LEGEND RUNNER ・ 傳說紀錄';
                 badgeEl.className = 'px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-emerald-400 text-zinc-950';
                 emblemEl.innerHTML = `
                     <svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges" class="mx-auto">
@@ -1151,7 +1149,7 @@
                 sfx.playVictory();
             } else {
                 cardEl.className = 'w-full max-w-md bg-gradient-to-b from-[#2b1724] to-[#141726] border-4 border-rose-500 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto';
-                badgeEl.textContent = selectedMode === 'TEACHER' ? 'ESCAPED ・ 同學溜走了' : 'CAUGHT ・ 挑戰結束';
+                badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'ESCAPED ・ 同學溜走了' : 'CAUGHT ・ 挑戰結束';
                 badgeEl.className = 'px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-rose-500 text-white';
                 emblemEl.innerHTML = `
                     <svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges" class="mx-auto">
@@ -1168,7 +1166,7 @@
                 reasonEl.className = 'text-rose-200 text-xs sm:text-sm font-black mb-3 px-2';
 
                 let rankText = 'RANK C';
-                if (selectedMode === 'TEACHER' && catchCount >= 20) rankText = 'RANK A (差一點!)';
+                if (gameSession.mode === 'TEACHER' && catchCount >= 20) rankText = 'RANK A (差一點!)';
                 else if (finalMeters >= 200) rankText = 'RANK A';
                 else if (finalMeters >= 100) rankText = 'RANK B';
                 rankEl.textContent = rankText;
@@ -1176,7 +1174,7 @@
                 sfx.playCrash();
             }
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 thirdLabelEl.textContent = '捕獲同學';
                 catchCountEl.textContent = `${catchCount}/29`;
             } else {
@@ -1191,7 +1189,7 @@
 
             const rankPosEl = document.getElementById('gameover-rank-pos');
             const updateMyRankDisplay = () => {
-                const sorted = getMergedSortedRecords(selectedMode);
+                const sorted = getMergedSortedRecords(gameSession.mode);
                 const myIdx = sorted.findIndex(r => r.clientRecordId === latestRecordId);
                 if (myIdx !== -1) {
                     rankPosEl.textContent = `目前排名：第 ${myIdx + 1} 名 / 共 ${sorted.length} 筆`;
@@ -1212,7 +1210,7 @@
         }
 
         function update(dt) {
-            if (gameState === GAME_STATE.START || gameState === GAME_STATE.GAMEOVER) {
+            if (gameSession.status === GAME_STATE.START || gameSession.status === GAME_STATE.GAMEOVER) {
                 bgScrollX += 180 * dt;
                 if (demoTeacher && demoStudent) {
                     demoTeacher.update(dt);
@@ -1225,7 +1223,7 @@
                 return;
             }
 
-            if (gameState !== GAME_STATE.PLAYING) return;
+            if (gameSession.status !== GAME_STATE.PLAYING) return;
 
             if (screenShakeTimer > 0) {
                 screenShakeTimer = Math.max(0, screenShakeTimer - dt);
@@ -1236,10 +1234,10 @@
                 return;
             }
 
-            const modeSpeedBonus = selectedMode === 'STUDENT' ? 85 : 0;
+            const modeSpeedBonus = gameSession.mode === 'STUDENT' ? 85 : 0;
             const targetBase = baseSpeed + modeSpeedBonus + Math.min(340, distance * 0.32);
-            const isDinoBoosting = (selectedMode === 'STUDENT' && player.isDinoDash);
-            const isGirlBoosting = (selectedMode === 'STUDENT' && player.isGirlSpeedBoost);
+            const isDinoBoosting = (gameSession.mode === 'STUDENT' && player.isDinoDash);
+            const isGirlBoosting = (gameSession.mode === 'STUDENT' && player.isGirlSpeedBoost);
             const isSkillBoosting = isDinoBoosting || isGirlBoosting;
 
             // 瑪利歐賽車式速度曲線：閃電噴射加速 / 撞障礙物踉蹌減速
@@ -1276,22 +1274,22 @@
 
             if (skillActiveTimer > 0) {
                 skillActiveTimer -= dt;
-                if (selectedMode === 'TEACHER') {
+                if (gameSession.mode === 'TEACHER') {
                     shockwaveX += 640 * dt;
-                } else if (selectedMode === 'STUDENT') {
+                } else if (gameSession.mode === 'STUDENT') {
                     if (Math.random() < 0.7) {
                         dinoAfterimages.push({
                             x: player.x,
                             y: player.isDinoDash ? player.y + 6 : player.y,
                             frame: player.runFrame,
-                            isGirl: selectedStudentGender === 'GIRL',
+                            isGirl: gameSession.studentGender === 'GIRL',
                             isSliding: player.isSliding,
                             life: 0.24
                         });
                     }
                 }
                 if (skillActiveTimer <= 0) {
-                    if (selectedMode === 'STUDENT') {
+                    if (gameSession.mode === 'STUDENT') {
                         player.isDinoDash = false;
                         player.isGirlSpeedBoost = false;
                     }
@@ -1325,7 +1323,7 @@
             player.update(dt);
             npc.update(dt);
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 if (catchCooldown > 0) {
                     catchCooldown = Math.max(0, catchCooldown - dt);
                 }
@@ -1361,7 +1359,7 @@
 
                         if (catchCount >= TEACHER_TARGET_CATCH) {
                             setTimeout(() => {
-                                if (gameState === GAME_STATE.PLAYING) {
+                                if (gameSession.status === GAME_STATE.PLAYING) {
                                     endGame(true, `僅跑 ${Math.floor(distance)}M 就逮住全部 ${TEACHER_TARGET_CATCH} 位同學！【全班留下結局】！`);
                                 }
                             }, 240);
@@ -1483,7 +1481,7 @@
                     triggerCatchImpact(impactX, impactY, '被班導逮住了！');
 
                     setTimeout(() => {
-                        if (gameState === GAME_STATE.PLAYING) {
+                        if (gameSession.status === GAME_STATE.PLAYING) {
                             const milestoneNote = highestMilestoneReached > 0 ? `（達成 ${highestMilestoneReached}M 里程碑）` : '';
                             endGame(false, `在 ${Math.floor(distance)}M 處被曾老師逮回教室寫札記了！${milestoneNote}`);
                         }
@@ -1498,7 +1496,7 @@
                 const chosen = types[Math.floor(Math.random() * types.length)];
                 obstacles.push(new Obstacle(chosen, width + 30, groundY));
 
-                const boltChance = selectedMode === 'STUDENT' ? 0.56 : 0.65;
+                const boltChance = gameSession.mode === 'STUDENT' ? 0.56 : 0.65;
                 if (Math.random() < boltChance) {
                     // 閃電多層次分布：貼地滑鏟閃電、一般高空閃電、以及必須二段跳才能拿到的超高空閃電
                     let boltY;
@@ -1522,18 +1520,18 @@
                     }
                     collectibles.push(new Collectible(width + boltOffsetX, boltY));
                 }
-                const minInterval = selectedMode === 'STUDENT' ? 0.62 : 0.85;
-                const baseInterval = selectedMode === 'STUDENT' ? 1.22 : 1.55;
+                const minInterval = gameSession.mode === 'STUDENT' ? 0.62 : 0.85;
+                const baseInterval = gameSession.mode === 'STUDENT' ? 1.22 : 1.55;
                 spawnTimer = Math.max(minInterval, baseInterval - distance * 0.0012);
             }
 
             const pBox = player.getHitbox();
             for (let i = obstacles.length - 1; i >= 0; i--) {
                 const obs = obstacles[i];
-                const obsSpeed = (selectedMode === 'STUDENT') ? currentSpeed * 1.16 : currentSpeed;
+                const obsSpeed = (gameSession.mode === 'STUDENT') ? currentSpeed * 1.16 : currentSpeed;
                 obs.update(dt, obsSpeed);
 
-                if (selectedMode === 'TEACHER' && skillActiveTimer > 0 && obs.x < shockwaveX + 40 && obs.x > player.x) {
+                if (gameSession.mode === 'TEACHER' && skillActiveTimer > 0 && obs.x < shockwaveX + 40 && obs.x > player.x) {
                     spawnParticles(obs.x + 16, obs.y + 16, '#f472b6', 8);
                     obstacles.splice(i, 1);
                     continue;
@@ -1567,7 +1565,7 @@
                         player.stumbleTimer = 0.85;
                         sfx.playCrash();
                         spawnParticles(player.x + 20, player.y + 20, '#ef4444', 8);
-                        if (selectedMode === 'TEACHER') {
+                        if (gameSession.mode === 'TEACHER') {
                             teacherHp = Math.max(0, teacherHp - 20);
                             teacherHpBar.style.width = `${teacherHp}%`;
                             floatingTexts.push({
@@ -1626,7 +1624,7 @@
                         maxLife: 0.75
                     });
 
-                    if (selectedMode === 'TEACHER') {
+                    if (gameSession.mode === 'TEACHER') {
                         teacherHp = Math.min(TEACHER_MAX_HP, teacherHp + 15);
                         teacherHpBar.style.width = `${teacherHp}%`;
                     }
@@ -1674,7 +1672,7 @@
             scoreDisplay.textContent = Math.floor(distance);
             caffeineBar.style.width = `${caffeine}%`;
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 chaseBar.style.width = `${Math.max(4, Math.min(100, 100 - chaseGap))}%`;
                 if (isFeverMode) {
                     chaseStatusText.textContent = '閃電衝刺中!';
@@ -1711,8 +1709,8 @@
                 obstacles,
                 dinoAfterimages,
                 showDemoActors:
-                    gameState === GAME_STATE.START ||
-                    gameState === GAME_STATE.GAMEOVER,
+                    gameSession.status === GAME_STATE.START ||
+                    gameSession.status === GAME_STATE.GAMEOVER,
                 demoTeacher,
                 demoStudent,
                 npc,
@@ -1721,7 +1719,7 @@
                 hasShield,
                 shieldAnimationTime: performance.now(),
                 showShockwave:
-                    selectedMode === 'TEACHER' && skillActiveTimer > 0,
+                    gameSession.mode === 'TEACHER' && skillActiveTimer > 0,
                 shockwaveX,
                 playerSpeechBubbleTimer: speechBubbleTimer,
                 playerSpeechBubbleText: speechBubbleText,
@@ -1752,8 +1750,8 @@
         document.getElementById('pick-boy-btn').addEventListener('click', () => selectStudentGender('BOY'));
         document.getElementById('pick-girl-btn').addEventListener('click', () => selectStudentGender('GIRL'));
 
-        document.getElementById('open-leaderboard-btn').addEventListener('click', () => openLeaderboard(selectedMode));
-        document.getElementById('gameover-lb-btn').addEventListener('click', () => openLeaderboard(selectedMode));
+        document.getElementById('open-leaderboard-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
+        document.getElementById('gameover-lb-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
         document.getElementById('close-leaderboard-btn').addEventListener('click', () => {
             document.getElementById('leaderboard-modal').classList.add('hidden');
         });
@@ -1778,26 +1776,26 @@
         document.getElementById('start-btn').addEventListener('click', startGame);
         document.getElementById('restart-btn').addEventListener('click', startGame);
         document.getElementById('back-menu-btn').addEventListener('click', () => {
-            gameState = GAME_STATE.START;
+            gameSession.status = GAME_STATE.START;
             gameoverScreen.classList.add('hidden');
             startScreen.classList.remove('hidden');
         });
 
         document.getElementById('pause-btn').addEventListener('click', () => {
-            if (gameState === GAME_STATE.PLAYING) {
-                gameState = GAME_STATE.PAUSED;
+            if (gameSession.status === GAME_STATE.PLAYING) {
+                gameSession.status = GAME_STATE.PAUSED;
                 pauseScreen.classList.remove('hidden');
             }
         });
         document.getElementById('resume-btn').addEventListener('click', () => {
-            if (gameState === GAME_STATE.PAUSED) {
-                gameState = GAME_STATE.PLAYING;
+            if (gameSession.status === GAME_STATE.PAUSED) {
+                gameSession.status = GAME_STATE.PLAYING;
                 lastTime = performance.now();
                 pauseScreen.classList.add('hidden');
             }
         });
         document.getElementById('quit-btn').addEventListener('click', () => {
-            gameState = GAME_STATE.START;
+            gameSession.status = GAME_STATE.START;
             pauseScreen.classList.add('hidden');
             hud.classList.add('hidden');
             touchControls.classList.add('hidden');
@@ -1814,14 +1812,14 @@
 
         function handleJumpAction(e) {
             if (e) e.preventDefault();
-            if (gameState === GAME_STATE.PLAYING && player) {
+            if (gameSession.status === GAME_STATE.PLAYING && player) {
                 const jumped = player.jump();
                 if (jumped) sfx.playJump(player.jumpCount === 2);
             }
         }
         function handleSlideAction(e) {
             if (e) e.preventDefault();
-            if (gameState === GAME_STATE.PLAYING && player) {
+            if (gameSession.status === GAME_STATE.PLAYING && player) {
                 player.slide();
                 sfx.playSlide();
             }
@@ -1845,7 +1843,7 @@
         btnSkill.addEventListener('mousedown', handleSkillAction);
 
         window.addEventListener('keydown', (e) => {
-            if (gameState !== GAME_STATE.PLAYING) return;
+            if (gameSession.status !== GAME_STATE.PLAYING) return;
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 e.preventDefault();
                 handleJumpAction();

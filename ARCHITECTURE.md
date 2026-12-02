@@ -310,16 +310,20 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 
 **`game/game-state.js`**
 
-集中管理遊戲狀態識別值。
+集中管理遊戲流程狀態與 Session 狀態。
 
-目前已匯出不可變的 `GAME_STATE` 物件：
+目前已匯出：
 
-- `GAME_STATE.START`
-- `GAME_STATE.PLAYING`
-- `GAME_STATE.PAUSED`
-- `GAME_STATE.GAMEOVER`
+- `GAME_STATE`：不可變的流程狀態識別值。
+- `createGameSession()`：建立新的可變 Session 狀態物件。
 
-本階段先將狀態名稱與主程式分離。可變的遊戲狀態仍由主程式中的 `gameState` 變數管理；後續需盤點各模組的讀寫需求，再逐步建立明確的狀態管理介面。
+Session 狀態目前包含：
+
+- `status`：START、PLAYING、PAUSED 或 GAMEOVER。
+- `mode`：TEACHER 或 STUDENT。
+- `studentGender`：BOY 或 GIRL。
+
+主程式透過 `gameSession` 物件讀取及更新這三項狀態。其他遊戲執行期數值、計時器、角色參照及物件集合仍待後續整理。
 
 **`game/game.js`**
 
@@ -516,7 +520,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | 3    | 拆分像素圖像素材       | 高       | 已完成（本機瀏覽器驗證） |
 | 4    | 拆分圖像繪製函式       | 高       | 已完成               |
 | 5    | 拆分遊戲實體類別       | 高       | 已完成（靜態及本機瀏覽器驗證） |
-| 6    | 整理遊戲狀態與核心邏輯 | 高       | 部分完成（狀態列舉、AABB 碰撞已拆分） |
+| 6    | 整理遊戲狀態與核心邏輯 | 高       | 部分完成（Session 流程、模式、角色性別狀態及 AABB 碰撞已拆分） |
 | 7    | 拆分 Canvas Renderer   | 高       | 已完成（繪圖函式與 renderGameFrame 畫面協調流程已拆分） |
 | 8    | 拆分輸入控制           | 中       | 待執行               |
 | 9    | 拆分 UI 模組           | 中       | 待執行               |
@@ -582,7 +586,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | RunnerEntity | `PUBLIC/js/entities/runner-entity.js` | 已拆分 |
 | Obstacle | `PUBLIC/js/entities/obstacle.js` | 已拆分 |
 | Collectible | `PUBLIC/js/entities/collectible.js` | 已拆分 |
-| GAME_STATE | `PUBLIC/js/game/game-state.js` | 狀態列舉已拆分；可變狀態待整理 |
+| GAME_STATE / createGameSession | `PUBLIC/js/game/game-state.js` | 流程狀態、遊戲模式及學生角色性別已集中；其餘執行期狀態待整理 |
 | checkAABB | `PUBLIC/js/game/collision.js` | 已拆分 |
 | drawSpeechBubble | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
 | drawBackground | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
@@ -612,10 +616,11 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 13. Canvas 防護盾與震波效果繪製函式。
 14. Canvas 角色殘影繪製函式。
 15. Canvas 完整畫面繪製協調函式。
+16. 遊戲流程狀態、模式及學生角色性別 Session 狀態物件。
 
 接下來需要完成：
 
-1. 將可變 Game State 與全域變數逐步移入明確的狀態管理介面。
+1. 將其餘遊戲執行期數值、計時器、角色參照及物件集合逐步移入狀態管理介面。
 2. Game Logic 的更新、生成與主迴圈拆分。
 3. 鍵盤及手機觸控輸入模組。
 4. UI Events 與 DOM 事件整理。
