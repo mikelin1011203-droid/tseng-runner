@@ -102,3 +102,40 @@ export function drawFloatingTexts(ctx, floatingTexts) {
         ctx.restore();
     }
 }
+
+export function drawShieldEffect(ctx, x, y, playerWidth, playerHeight, animationTime) {
+    ctx.save();
+    const pulse = Math.sin(animationTime * 0.008) * 2;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(
+        Math.floor(x - 7 - pulse),
+        Math.floor(y - 7 - pulse),
+        Math.floor(playerWidth + 14 + pulse * 2),
+        Math.floor(playerHeight + 14 + pulse * 2)
+    );
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.fillRect(
+        Math.floor(x - 5),
+        Math.floor(y - 5),
+        playerWidth + 10,
+        playerHeight + 10
+    );
+    ctx.restore();
+}
+
+export function drawShockwave(ctx, shockwaveX, groundY) {
+    ctx.save();
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(shockwaveX - 20, groundY - 28, 36, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(shockwaveX - 8, groundY - 28, 48, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.restore();
+}

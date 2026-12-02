@@ -272,10 +272,12 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 - `drawBackground(ctx, width, height, groundY, bgScrollX)`：繪製遊戲背景、建築物、地面及移動中的地面紋理。
 - `drawParticles(ctx, particles)`：繪製遊戲中的粒子效果。
 - `drawFloatingTexts(ctx, floatingTexts)`：繪製浮動分數及提示文字。
+- `drawShieldEffect(ctx, x, y, playerWidth, playerHeight, animationTime)`：繪製角色防護盾外框與脈動效果。
+- `drawShockwave(ctx, shockwaveX, groundY)`：繪製老師技能的雙層震波。
 
-以上函式透過參數取得繪圖所需資料，不直接讀取遊戲主程式的全域狀態。
+以上函式透過參數取得繪圖所需資料，不直接讀取遊戲主程式的全域狀態。遊戲主程式負責決定效果顯示時機，Renderer 負責實際繪製。
 
-角色、障礙物、收集道具與特殊視覺效果仍由主程式負責，後續再依照 `render()` 的實際依賴逐步拆分。
+角色、障礙物、收集道具及其他尚未拆分的視覺效果仍由主程式負責，後續再依照 `render()` 的實際依賴逐步拆分。
 
 ### 4.5 遊戲實體模組
 
@@ -513,7 +515,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | 4    | 拆分圖像繪製函式       | 高       | 已完成               |
 | 5    | 拆分遊戲實體類別       | 高       | 已完成（靜態及本機瀏覽器驗證） |
 | 6    | 整理遊戲狀態與核心邏輯 | 高       | 部分完成（狀態列舉、AABB 碰撞已拆分） |
-| 7    | 拆分 Canvas Renderer   | 高       | 部分完成（對話氣泡、背景、粒子及浮動文字已拆分） |
+| 7    | 拆分 Canvas Renderer   | 高       | 部分完成（背景、氣泡、粒子、浮動文字、防護盾及震波已拆分） |
 | 8    | 拆分輸入控制           | 中       | 待執行               |
 | 9    | 拆分 UI 模組           | 中       | 待執行               |
 | 10   | 拆分 Firebase 模組     | 中       | 待執行               |
@@ -584,6 +586,8 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | drawBackground | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
 | drawParticles | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
 | drawFloatingTexts | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
+| drawShieldEffect | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
+| drawShockwave | `PUBLIC/js/graphics/renderer.js` | 已拆分 |
 
 以上模組已從 `PUBLIC/index.html` 分離，並使用 JavaScript ES Modules 的 `import` 與 `export` 管理依賴。
 
@@ -601,18 +605,19 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 10. Canvas 對話氣泡繪製函式。
 11. Canvas 背景繪製函式。
 12. Canvas 粒子及浮動文字繪製函式。
+13. Canvas 防護盾與震波效果繪製函式。
 
 接下來需要完成：
 
 1. 將可變 Game State 與全域變數逐步移入明確的狀態管理介面。
 2. Game Logic 的更新、生成與主迴圈拆分。
-3. Canvas Renderer 剩餘角色、道具與特殊效果繪製流程拆分。
+3. Canvas Renderer 剩餘角色、殘影、道具及其他特殊效果繪製流程拆分。
 4. 鍵盤及手機觸控輸入模組。
 5. UI Events 與 DOM 事件整理。
 6. Firebase API 與遊戲主程式之間的依賴整理。
 7. HTML、CSS、JavaScript 進一步分離。
 8. 完整模組依賴圖及最終資料夾結構確認。
 
-**測試狀態：** 三個遊戲實體模組、遊戲狀態模組、AABB 碰撞模組及 Renderer 模組均通過靜態語法檢查。本機 Chrome 已確認先前遊戲實體、碰撞及背景繪製模組運作正常；粒子與浮動文字繪製函式拆分後仍需重新確認顯示。手機裝置與 Firebase Hosting 部署仍待獨立驗證。
+**測試狀態：** 三個遊戲實體模組、遊戲狀態模組、AABB 碰撞模組及 Renderer 模組均通過靜態語法檢查。本機 Chrome 已確認先前遊戲實體、碰撞、背景、粒子及浮動文字模組運作正常；防護盾與震波繪製函式拆分後仍需重新確認顯示。手機裝置與 Firebase Hosting 部署仍待獨立驗證。
 
 **最終目標：** 在完整保留現有遊戲功能的前提下，將原本集中於單一 HTML 檔案的程式，逐步轉換為結構清楚、職責分離、容易維護與擴充的 JavaScript ES Modules 專案。

@@ -651,7 +651,9 @@
             drawSpeechBubble,
             drawBackground,
             drawParticles,
-            drawFloatingTexts
+            drawFloatingTexts,
+            drawShieldEffect,
+            drawShockwave
         } from './js/graphics/renderer.js';
 
 
@@ -1778,41 +1780,13 @@
                 if (player) {
                     player.draw(ctx, isFeverMode);
                     if (hasShield) {
-                        ctx.save();
-                        const pulse = Math.sin(performance.now() * 0.008) * 2;
-                        ctx.strokeStyle = '#38bdf8';
-                        ctx.lineWidth = 3;
-                        ctx.strokeRect(
-                            Math.floor(player.x - 7 - pulse),
-                            Math.floor(player.y - 7 - pulse),
-                            Math.floor(player.width + 14 + pulse * 2),
-                            Math.floor(player.height + 14 + pulse * 2)
-                        );
-                        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-                        ctx.fillRect(
-                            Math.floor(player.x - 5),
-                            Math.floor(player.y - 5),
-                            player.width + 10,
-                            player.height + 10
-                        );
-                        ctx.restore();
+                        drawShieldEffect(ctx, player.x, player.y, player.width, player.height, performance.now());
                     }
                 }
             }
 
             if (selectedMode === 'TEACHER' && skillActiveTimer > 0 && shockwaveX > 0 && shockwaveX < width + 60) {
-                ctx.save();
-                ctx.strokeStyle = '#f472b6';
-                ctx.lineWidth = 5;
-                ctx.beginPath();
-                ctx.arc(shockwaveX - 20, groundY - 28, 36, -Math.PI * 0.45, Math.PI * 0.45);
-                ctx.stroke();
-                ctx.strokeStyle = '#fde047';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(shockwaveX - 8, groundY - 28, 48, -Math.PI * 0.45, Math.PI * 0.45);
-                ctx.stroke();
-                ctx.restore();
+                drawShockwave(ctx, shockwaveX, groundY);
             }
 
             if (player && speechBubbleTimer > 0 && speechBubbleText) {
