@@ -35,3 +35,47 @@ export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
     ctx.fillText(text, boxX + boxW / 2, boxY + boxH / 2 + 1);
     ctx.restore();
 }
+
+export function drawBackground(ctx, width, height, groundY, bgScrollX) {
+    ctx.fillStyle = '#181e30';
+    ctx.fillRect(0, 0, width, groundY);
+
+    ctx.fillStyle = '#0f1320';
+    ctx.fillRect(0, 0, width, 28);
+
+    const spacing = 220;
+    const offset = -(bgScrollX * 0.65) % spacing;
+
+    for (let x = offset - spacing; x < width + spacing; x += spacing) {
+        ctx.fillStyle = '#0b101d';
+        ctx.fillRect(Math.floor(x + 20), 44, 110, 96);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(Math.floor(x + 24), 48, 48, 88);
+        ctx.fillRect(Math.floor(x + 78), 48, 48, 88);
+
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
+        ctx.fillRect(Math.floor(x + 88), 58, 18, 18);
+
+        ctx.fillStyle = '#3f2e21';
+        ctx.fillRect(Math.floor(x + 150), 54, 52, groundY - 54);
+        ctx.fillStyle = '#291d14';
+        ctx.fillRect(Math.floor(x + 156), 62, 40, 48);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(Math.floor(x + 192), 140, 5, 5);
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, groundY - 12, width, 12);
+
+    ctx.fillStyle = '#28324a';
+    ctx.fillRect(0, groundY, width, height - groundY);
+
+    const tileW = 48;
+    const tileOffset = -(bgScrollX % tileW);
+    ctx.fillStyle = '#1d2538';
+    for (let tx = tileOffset - tileW; tx < width + tileW; tx += tileW) {
+        ctx.fillRect(Math.floor(tx), groundY, 3, height - groundY);
+    }
+    ctx.fillStyle = '#3b486b';
+    ctx.fillRect(0, groundY, width, 4);
+}
