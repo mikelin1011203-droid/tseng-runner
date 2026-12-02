@@ -469,6 +469,156 @@
     </div>
 
     <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 雲端排行榜同步初始化 (使用官方 SDK 即時高速監聽)
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let cloudRecords = [];
+        let unsubscribeLeaderboard = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'tseng-runner';
+
+        function setCloudStatus(msg, isError = false) {
+            const textEl = document.getElementById('cloud-status-text');
+            const retryBtn = document.getElementById('retry-cloud-btn');
+            const bannerEl = document.getElementById('cloud-status-banner');
+            if (textEl) textEl.textContent = msg;
+            if (retryBtn) {
+                if (isError) retryBtn.classList.remove('hidden');
+                else retryBtn.classList.add('hidden');
+            }
+            if (bannerEl) {
+                bannerEl.className = isError
+                    ? 'mb-2 px-2.5 py-1 rounded bg-rose-950/90 border border-rose-500 text-[10px] font-bold text-rose-200 flex items-center justify-between'
+                    : 'mb-2 px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-emerald-300 flex items-center justify-between';
+            }
+        }
+
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyAJCQM_UIGXhF6d06oKnDyQYR1UrSkDTOg",
+            authDomain: "tseng-runner.firebaseapp.com",
+            projectId: "tseng-runner",
+            storageBucket: "tseng-runner.firebasestorage.app",
+            messagingSenderId: "884919852731",
+            appId: "1:884919852731:web:c65fd8068f5eae28a4539e",
+            measurementId: "G-BMHLR0D3B1"
+        };
+
+        const activeConfig = (typeof __firebase_config !== 'undefined')
+            ? JSON.parse(__firebase_config)
+            : defaultFirebaseConfig;
+
+        function startRealtimeListener() {
+            if (!db) return;
+            if (unsubscribeLeaderboard) {
+                unsubscribeLeaderboard();
+                unsubscribeLeaderboard = null;
+            }
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+            unsubscribeLeaderboard = onSnapshot(
+                colRef,
+                (snap) => {
+                    const docs = [];
+                    snap.forEach((docSnap) => {
+                        docs.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    cloudRecords = docs;
+                    setCloudStatus(`🟢 雲端即時已連線 (共 ${docs.length} 筆全班戰績)`, false);
+                    if (window.refreshLeaderboardUI) {
+                        window.refreshLeaderboardUI();
+                    }
+                },
+                (err) => {
+                    setCloudStatus(`❌ 雲端連線異常 (${err.message || err.code || '權限或網路異常'})`, true);
+                }
+            );
+        }
+
+        async function fetchCloudRecordsSdk() {
+            if (!db) return;
+            try {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                const snap = await getDocs(colRef);
+                const docs = [];
+                snap.forEach((docSnap) => {
+                    docs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                cloudRecords = docs;
+                setCloudStatus(`🟢 雲端即時已連線 (共 ${docs.length} 筆全班戰績)`, false);
+                if (window.refreshLeaderboardUI) {
+                    window.refreshLeaderboardUI();
+                }
+            } catch (err) {
+                setCloudStatus(`❌ 雲端讀取失敗 (${err.message || err.code || '權限或網路異常'})`, true);
+            }
+        }
+
+        let firebaseAppInstance = null;
+
+        async function initLeaderboardCloud() {
+            setCloudStatus('⏳ 正在建立高速雲端連線...', false);
+            try {
+                if (!firebaseAppInstance) {
+                    firebaseAppInstance = initializeApp(activeConfig);
+                }
+                auth = getAuth(firebaseAppInstance);
+                db = getFirestore(firebaseAppInstance, 'default');
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                startRealtimeListener();
+            } catch (err) {
+                setCloudStatus(`❌ 雲端初始化失敗 (${err.message || '請檢查網路'})`, true);
+            }
+        }
+
+        window.saveScoreToCloud = async function (record) {
+            if (!db) await initLeaderboardCloud();
+            if (!db || !currentUser) return null;
+
+            try {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                const docRef = await addDoc(colRef, {
+                    clientRecordId: String(record.clientRecordId || ''),
+                    name: String(record.name || '無名玩家'),
+                    mode: String(record.mode || 'TEACHER'),
+                    gender: String(record.gender || 'BOY'),
+                    isVictory: Boolean(record.isVictory),
+                    progress: Math.floor(record.progress || 0),
+                    distance: Math.floor(record.distance || 0),
+                    uid: String(currentUser.uid || 'guest'),
+                    createdAt: Date.now()
+                });
+                return docRef.id;
+            } catch (e) {
+                setCloudStatus(`❌ 戰績上傳失敗 (${e.message || e.code || '權限不足'})`, true);
+                return null;
+            }
+        };
+
+        window.getCloudRecords = function () {
+            return cloudRecords;
+        };
+
+        window.refreshCloudNow = fetchCloudRecordsSdk;
+        window.retryCloudConnect = initLeaderboardCloud;
+        initLeaderboardCloud();
+    </script>
+
+    <script type="module">
+        import { SoundEngine } from './js/audio/sound-engine.js';
+        import { RunnerEntity } from './js/entities/runner-entity.js';
+        import { Obstacle } from './js/entities/obstacle.js';
+        import { Collectible } from './js/entities/collectible.js';
+        import { GAME_STATE } from './js/game/game-state.js';
+        import { checkAABB } from './js/game/collision.js';
         import { renderGameFrame } from './js/graphics/renderer.js';
 
 
