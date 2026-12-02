@@ -597,6 +597,6 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 7. HTML、CSS、JavaScript 進一步分離。
 8. 完整模組依賴圖及最終資料夾結構確認。
 
-**測試狀態：** 三個遊戲實體模組及 `index.html` 的模組腳本已完成靜態語法檢查。瀏覽器實際遊玩、手機操作與 Firebase Hosting 部署驗證尚未完成。
+**測試狀態：** 三個遊戲實體模組及 `index.html` 的模組腳本均通過靜態語法檢查。本機 Chrome 瀏覽器驗證通過，角色、障礙物、收集道具及其他已測試的遊戲功能均正常。Console 僅出現 Tailwind CDN 正式環境警告及 favicon.ico 404，未發現影響遊戲運作的錯誤。手機裝置與 Firebase Hosting 部署仍待獨立驗證。
 
 **最終目標：** 在完整保留現有遊戲功能的前提下，將原本集中於單一 HTML 檔案的程式，逐步轉換為結構清楚、職責分離、容易維護與擴充的 JavaScript ES Modules 專案。
