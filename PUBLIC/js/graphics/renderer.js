@@ -218,3 +218,119 @@ export function drawDinoAfterimages(ctx, afterimages) {
         ctx.restore();
     }
 }
+
+/**
+ * 繪製一個完整遊戲畫面。
+ *
+ * 本函式只使用呼叫端傳入的 frame 資料，不讀取遊戲主程式全域變數。
+ * 角色、障礙物及收集道具仍由各自的 Entity.draw() 負責外觀繪製。
+ *
+ * @param {CanvasRenderingContext2D} ctx Canvas 2D 繪圖環境
+ * @param {object} frame 當前畫面所需的遊戲狀態與繪圖資料
+ */
+export function renderGameFrame(ctx, frame) {
+    const {
+        width,
+        height,
+        groundY,
+        bgScrollX,
+        screenShakeTimer,
+        screenShakeIntensity,
+        collectibles,
+        obstacles,
+        dinoAfterimages,
+        showDemoActors,
+        demoTeacher,
+        demoStudent,
+        npc,
+        player,
+        isFeverMode,
+        hasShield,
+        shieldAnimationTime,
+        showShockwave,
+        shockwaveX,
+        playerSpeechBubbleTimer,
+        playerSpeechBubbleText,
+        npcSpeechBubbleTimer,
+        npcSpeechBubbleText,
+        particles,
+        floatingTexts
+    } = frame;
+
+    ctx.save();
+
+    if (screenShakeTimer > 0) {
+        const shakeX = (Math.random() - 0.5) * 2 * screenShakeIntensity;
+        const shakeY = (Math.random() - 0.5) * 2 * screenShakeIntensity;
+        ctx.translate(Math.floor(shakeX), Math.floor(shakeY));
+    }
+
+    ctx.clearRect(-20, -20, width + 40, height + 40);
+
+    drawBackground(ctx, width, height, groundY, bgScrollX);
+
+    for (const item of collectibles) {
+        item.draw(ctx);
+    }
+
+    for (const obstacle of obstacles) {
+        obstacle.draw(ctx);
+    }
+
+    drawDinoAfterimages(ctx, dinoAfterimages);
+
+    if (showDemoActors) {
+        if (demoTeacher) demoTeacher.draw(ctx, false);
+        if (demoStudent) demoStudent.draw(ctx, false);
+    } else {
+        if (npc) npc.draw(ctx, false);
+
+        if (player) {
+            player.draw(ctx, isFeverMode);
+
+            if (hasShield) {
+                drawShieldEffect(
+                    ctx,
+                    player.x,
+                    player.y,
+                    player.width,
+                    player.height,
+                    shieldAnimationTime
+                );
+            }
+        }
+    }
+
+    if (
+        showShockwave &&
+        shockwaveX > 0 &&
+        shockwaveX < width + 60
+    ) {
+        drawShockwave(ctx, shockwaveX, groundY);
+    }
+
+    if (player && playerSpeechBubbleTimer > 0 && playerSpeechBubbleText) {
+        drawSpeechBubble(
+            ctx,
+            playerSpeechBubbleText,
+            player.x + player.width / 2,
+            player.y,
+            width
+        );
+    }
+
+    if (npc && npcSpeechBubbleTimer > 0 && npcSpeechBubbleText) {
+        drawSpeechBubble(
+            ctx,
+            npcSpeechBubbleText,
+            npc.x + npc.width / 2,
+            npc.y,
+            width
+        );
+    }
+
+    drawParticles(ctx, particles);
+    drawFloatingTexts(ctx, floatingTexts);
+
+    ctx.restore();
+}
