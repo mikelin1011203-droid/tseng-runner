@@ -79,6 +79,10 @@ tseng-runner/
     └── js/
         ├── audio/
         │   └── sound-engine.js
+        ├── entities/
+        │   ├── runner-entity.js
+        │   ├── obstacle.js
+        │   └── collectible.js
         └── graphics/
             ├── pixel-art.js
             ├── character-sprites.js

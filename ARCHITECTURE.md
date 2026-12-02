@@ -47,7 +47,7 @@
 
 ## 三、目標資料夾結構
 
-以下為目前規劃的目標架構，尚未正式建立。
+以下為專案的目標架構。音效、圖形素材與遊戲實體等部分模組已建立，其餘模組仍依重構進度逐步拆分。
 
 ```text
 PUBLIC/
@@ -413,7 +413,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | Firebase Script | 驗證、Firestore、排行榜     | 已盤點     |
 | SoundEngine     | Web Audio API 音效系統      | 已拆分     |
 | Pixel Art       | 角色、障礙物、道具素材      | 已拆分     |
-| Entity Classes  | 角色、障礙物、收集道具      | 待完整盤點 |
+| Entity Classes  | 角色、障礙物、收集道具      | 已拆分     |
 | Game State      | 遊戲狀態與全域變數          | 初步盤點   |
 | Game Logic      | 更新、碰撞、生成與遊戲流程  | 待完整盤點 |
 | Renderer        | Canvas 繪圖                 | 待完整盤點 |
@@ -560,24 +560,43 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 
 ## 十、目前進度與後續工作
 
-目前已完成第一個模組的拆分。
+目前已完成音效、像素圖像及三個主要遊戲實體類別的模組化拆分。
+
+已完成的模組：
+
+| 模組 | 檔案位置 | 狀態 |
+|---|---|---|
+| SoundEngine | `PUBLIC/js/audio/sound-engine.js` | 已拆分 |
+| Pixel Art 繪圖函式 | `PUBLIC/js/graphics/pixel-art.js` | 已拆分 |
+| 角色素材 | `PUBLIC/js/graphics/character-sprites.js` | 已拆分 |
+| 物件素材 | `PUBLIC/js/graphics/object-sprites.js` | 已拆分 |
+| RunnerEntity | `PUBLIC/js/entities/runner-entity.js` | 已拆分 |
+| Obstacle | `PUBLIC/js/entities/obstacle.js` | 已拆分 |
+| Collectible | `PUBLIC/js/entities/collectible.js` | 已拆分 |
+
+以上模組已從 `PUBLIC/index.html` 分離，並使用 JavaScript ES Modules 的 `import` 與 `export` 管理依賴。
 
 已完成初步盤點：
 
 1. HTML DOM 結構。
 2. DOM 與 JavaScript 依賴。
 3. 全域宣告與函式。
-4. Firebase 模組。
+4. Firebase Script。
 5. 音效系統。
-6. 像素圖像素材。
+6. 像素圖像素材與繪圖函式。
+7. 角色、障礙物及收集道具實體類別。
 
 接下來需要完成：
 
-1. `RunnerEntity`、`Obstacle`、`Collectible` 類別分析。
-2. 遊戲核心邏輯分析。
-3. Canvas Renderer 分析。
-4. 輸入事件分析。
-5. 完整模組依賴圖。
-6. 最終資料夾結構確認。
+1. Game State 與全域變數整理。
+2. Game Logic 遊戲核心邏輯拆分。
+3. Canvas Renderer 繪圖流程拆分。
+4. 鍵盤及手機觸控輸入模組。
+5. UI Events 與 DOM 事件整理。
+6. Firebase API 與遊戲主程式之間的依賴整理。
+7. HTML、CSS、JavaScript 進一步分離。
+8. 完整模組依賴圖及最終資料夾結構確認。
+
+**測試狀態：** 三個遊戲實體模組及 `index.html` 的模組腳本已完成靜態語法檢查。瀏覽器實際遊玩、手機操作與 Firebase Hosting 部署驗證尚未完成。
 
 **最終目標：** 在完整保留現有遊戲功能的前提下，將原本集中於單一 HTML 檔案的程式，逐步轉換為結構清楚、職責分離、容易維護與擴充的 JavaScript ES Modules 專案。
