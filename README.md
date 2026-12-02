@@ -89,12 +89,13 @@ tseng-runner/
         └── graphics/
             ├── pixel-art.js
             ├── character-sprites.js
-            └── object-sprites.js
+            ├── object-sprites.js
+            └── renderer.js
 ```
 
-目前已完成音效引擎、像素矩陣繪圖函式、角色及物件 Sprite 素材、三種遊戲實體、遊戲狀態列舉，以及 AABB 碰撞判定函式的模組化。
+目前已完成音效引擎、像素矩陣繪圖函式、角色及物件 Sprite 素材、三種遊戲實體、遊戲狀態列舉、AABB 碰撞判定，以及 Canvas 對話氣泡繪製函式的模組化。
 
-後續將持續整理可變遊戲狀態，並拆分遊戲邏輯、渲染、特效、輸入控制、Firebase 與 UI 等模組。
+後續將持續整理可變遊戲狀態、剩餘 Canvas 渲染流程、遊戲邏輯、特效、輸入控制、Firebase 與 UI 等模組。
 
 詳細規劃請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
