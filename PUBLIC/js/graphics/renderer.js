@@ -1,3 +1,13 @@
+import { drawPixelMatrix } from './pixel-art.js';
+
+import {
+    GIRL_RUN_1,
+    GIRL_RUN_2,
+    GIRL_SLIDE,
+    STUDENT_DINO_1,
+    STUDENT_DINO_2
+} from './character-sprites.js';
+
 export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
     if (!text) return;
     ctx.save();
@@ -138,4 +148,73 @@ export function drawShockwave(ctx, shockwaveX, groundY) {
     ctx.arc(shockwaveX - 8, groundY - 28, 48, -Math.PI * 0.45, Math.PI * 0.45);
     ctx.stroke();
     ctx.restore();
+}
+
+const AFTERIMAGE_GIRL_PALETTE = Object.freeze({
+    K: '#831843',
+    H: '#db2777',
+    A: '#f472b6',
+    S: '#fbcfe8',
+    W: '#fdf2f8',
+    P: '#f43f5e',
+    B: '#ec4899',
+    N: '#be185d',
+    Y: '#fde047',
+    R: '#fb7185'
+});
+
+const AFTERIMAGE_DINO_PALETTE = Object.freeze({
+    K: '#14532d',
+    H: '#22c55e',
+    S: '#86efac',
+    W: '#bbf7d0',
+    B: '#16a34a',
+    N: '#15803d',
+    Y: '#a3e635',
+    R: '#4ade80'
+});
+
+/**
+ * 繪製學生使用技能時留下的角色殘影。
+ *
+ * @param {CanvasRenderingContext2D} ctx Canvas 2D 繪圖環境
+ * @param {Array<object>} afterimages 角色殘影資料
+ */
+export function drawDinoAfterimages(ctx, afterimages) {
+    for (const img of afterimages) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, img.life * 2.2);
+
+        if (img.isGirl) {
+            const mat = img.isSliding
+                ? GIRL_SLIDE
+                : (img.frame === 0 ? GIRL_RUN_1 : GIRL_RUN_2);
+
+            const drawY = img.isSliding ? img.y - 12 : img.y;
+
+            drawPixelMatrix(
+                ctx,
+                mat,
+                AFTERIMAGE_GIRL_PALETTE,
+                img.x,
+                drawY,
+                3
+            );
+        } else {
+            const mat = img.frame === 0
+                ? STUDENT_DINO_1
+                : STUDENT_DINO_2;
+
+            drawPixelMatrix(
+                ctx,
+                mat,
+                AFTERIMAGE_DINO_PALETTE,
+                img.x,
+                img.y,
+                3
+            );
+        }
+
+        ctx.restore();
+    }
 }

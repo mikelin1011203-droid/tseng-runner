@@ -614,7 +614,6 @@
 
     <script type="module">
         import { SoundEngine } from './js/audio/sound-engine.js';
-        import { drawPixelMatrix } from './js/graphics/pixel-art.js';
 
         import {
             TEACHER_PALETTE,
@@ -626,11 +625,6 @@
             STUDENT_RUN_2,
             STUDENT_SLIDE,
             GIRL_STUDENT_PALETTE,
-            GIRL_RUN_1,
-            GIRL_RUN_2,
-            GIRL_SLIDE,
-            STUDENT_DINO_1,
-            STUDENT_DINO_2
         } from './js/graphics/character-sprites.js';
 
         import {
@@ -653,7 +647,8 @@
             drawParticles,
             drawFloatingTexts,
             drawShieldEffect,
-            drawShockwave
+            drawShockwave,
+            drawDinoAfterimages
         } from './js/graphics/renderer.js';
 
 
@@ -1749,28 +1744,7 @@
             for (const item of collectibles) item.draw(ctx);
             for (const obs of obstacles) obs.draw(ctx);
 
-            for (const img of dinoAfterimages) {
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, img.life * 2.2);
-                if (img.isGirl) {
-                    const mat = img.isSliding ? GIRL_SLIDE : (img.frame === 0 ? GIRL_RUN_1 : GIRL_RUN_2);
-                    const drawY = img.isSliding ? img.y - 12 : img.y;
-                    drawPixelMatrix(ctx, mat, {
-                        'K': '#831843', 'H': '#db2777', 'A': '#f472b6',
-                        'S': '#fbcfe8', 'W': '#fdf2f8', 'P': '#f43f5e',
-                        'B': '#ec4899', 'N': '#be185d', 'Y': '#fde047',
-                        'R': '#fb7185'
-                    }, img.x, drawY, 3);
-                } else {
-                    const mat = img.frame === 0 ? STUDENT_DINO_1 : STUDENT_DINO_2;
-                    drawPixelMatrix(ctx, mat, {
-                        'K': '#14532d', 'H': '#22c55e', 'S': '#86efac',
-                        'W': '#bbf7d0', 'B': '#16a34a', 'N': '#15803d',
-                        'Y': '#a3e635', 'R': '#4ade80'
-                    }, img.x, img.y, 3);
-                }
-                ctx.restore();
-            }
+            drawDinoAfterimages(ctx, dinoAfterimages);
 
             if (gameState === GAME_STATE.START || gameState === GAME_STATE.GAMEOVER) {
                 if (demoTeacher) demoTeacher.draw(ctx, false);
