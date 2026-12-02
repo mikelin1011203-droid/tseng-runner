@@ -79,3 +79,26 @@ export function drawBackground(ctx, width, height, groundY, bgScrollX) {
     ctx.fillStyle = '#3b486b';
     ctx.fillRect(0, groundY, width, 4);
 }
+
+export function drawParticles(ctx, particles) {
+    for (const pt of particles) {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), pt.size, pt.size);
+    }
+}
+
+export function drawFloatingTexts(ctx, floatingTexts) {
+    for (const ft of floatingTexts) {
+        ctx.save();
+        const alpha = Math.min(1, ft.life * 2);
+        ctx.globalAlpha = alpha;
+        ctx.font = '900 20px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#111827';
+        ctx.strokeText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
+        ctx.restore();
+    }
+}

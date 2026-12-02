@@ -647,7 +647,12 @@
         import { Collectible } from './js/entities/collectible.js';
         import { GAME_STATE } from './js/game/game-state.js';
         import { checkAABB } from './js/game/collision.js';
-        import { drawSpeechBubble, drawBackground } from './js/graphics/renderer.js';
+        import {
+            drawSpeechBubble,
+            drawBackground,
+            drawParticles,
+            drawFloatingTexts
+        } from './js/graphics/renderer.js';
 
 
         const sfx = new SoundEngine();
@@ -1818,24 +1823,9 @@
                 drawSpeechBubble(ctx, npcSpeechBubbleText, npc.x + npc.width / 2, npc.y, width);
             }
 
-            for (const pt of particles) {
-                ctx.fillStyle = pt.color;
-                ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), pt.size, pt.size);
-            }
+            drawParticles(ctx, particles);
 
-            for (const ft of floatingTexts) {
-                ctx.save();
-                const alpha = Math.min(1, ft.life * 2);
-                ctx.globalAlpha = alpha;
-                ctx.font = '900 20px "Noto Sans TC", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.lineWidth = 4;
-                ctx.strokeStyle = '#111827';
-                ctx.strokeText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
-                ctx.fillStyle = '#facc15';
-                ctx.fillText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
-                ctx.restore();
-            }
+            drawFloatingTexts(ctx, floatingTexts);
 
             ctx.restore();
         }
