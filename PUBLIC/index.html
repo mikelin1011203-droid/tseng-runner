@@ -645,6 +645,7 @@
         import { RunnerEntity } from './js/entities/runner-entity.js';
         import { Obstacle } from './js/entities/obstacle.js';
         import { Collectible } from './js/entities/collectible.js';
+        import { GAME_STATE } from './js/game/game-state.js';
 
 
         const sfx = new SoundEngine();
@@ -725,7 +726,7 @@
         const skillNameEl = document.getElementById('skill-name');
         const skillCdOverlay = document.getElementById('skill-cd-overlay');
 
-        let gameState = 'START';
+        let gameState = GAME_STATE.START;
         let selectedMode = 'TEACHER';
         let selectedStudentGender = 'BOY';
         let width = 800;
@@ -828,7 +829,7 @@
                 demoStudent.y = groundY - demoStudent.height;
             }
 
-            if (!rotateDismissed && height > width && gameState === 'PLAYING') {
+            if (!rotateDismissed && height > width && gameState === GAME_STATE.PLAYING) {
                 rotateBanner.classList.remove('hidden');
             } else {
                 rotateBanner.classList.add('hidden');
@@ -959,7 +960,7 @@
         }
 
         function activateSkill() {
-            if (gameState !== 'PLAYING' || skillCooldown > 0) return;
+            if (gameState !== GAME_STATE.PLAYING || skillCooldown > 0) return;
 
             skillCooldown = selectedMode === 'TEACHER' ? SKILL_MAX_CD_TEACHER : SKILL_MAX_CD_STUDENT;
             skillActiveTimer = selectedMode === 'TEACHER' ? 2.6 : (selectedStudentGender === 'GIRL' ? 2.1 : 1.65);
@@ -995,7 +996,7 @@
                 nameInputEl.value = playerName;
             }
 
-            gameState = 'PLAYING';
+            gameState = GAME_STATE.PLAYING;
             isGameOverHandled = false;
             resizeCanvas();
 
@@ -1204,9 +1205,9 @@
         }
 
         async function endGame(isVictory, reasonText) {
-            if (isGameOverHandled || gameState !== 'PLAYING') return;
+            if (isGameOverHandled || gameState !== GAME_STATE.PLAYING) return;
             isGameOverHandled = true;
-            gameState = 'GAMEOVER';
+            gameState = GAME_STATE.GAMEOVER;
 
             const finalMeters = Math.floor(distance);
             if (finalMeters > bestScore) {
@@ -1326,7 +1327,7 @@
         }
 
         function update(dt) {
-            if (gameState === 'START' || gameState === 'GAMEOVER') {
+            if (gameState === GAME_STATE.START || gameState === GAME_STATE.GAMEOVER) {
                 bgScrollX += 180 * dt;
                 if (demoTeacher && demoStudent) {
                     demoTeacher.update(dt);
@@ -1339,7 +1340,7 @@
                 return;
             }
 
-            if (gameState !== 'PLAYING') return;
+            if (gameState !== GAME_STATE.PLAYING) return;
 
             if (screenShakeTimer > 0) {
                 screenShakeTimer = Math.max(0, screenShakeTimer - dt);
@@ -1475,7 +1476,7 @@
 
                         if (catchCount >= TEACHER_TARGET_CATCH) {
                             setTimeout(() => {
-                                if (gameState === 'PLAYING') {
+                                if (gameState === GAME_STATE.PLAYING) {
                                     endGame(true, `僅跑 ${Math.floor(distance)}M 就逮住全部 ${TEACHER_TARGET_CATCH} 位同學！【全班留下結局】！`);
                                 }
                             }, 240);
@@ -1597,7 +1598,7 @@
                     triggerCatchImpact(impactX, impactY, '被班導逮住了！');
 
                     setTimeout(() => {
-                        if (gameState === 'PLAYING') {
+                        if (gameState === GAME_STATE.PLAYING) {
                             const milestoneNote = highestMilestoneReached > 0 ? `（達成 ${highestMilestoneReached}M 里程碑）` : '';
                             endGame(false, `在 ${Math.floor(distance)}M 處被曾老師逮回教室寫札記了！${milestoneNote}`);
                         }
@@ -1851,7 +1852,7 @@
                 ctx.restore();
             }
 
-            if (gameState === 'START' || gameState === 'GAMEOVER') {
+            if (gameState === GAME_STATE.START || gameState === GAME_STATE.GAMEOVER) {
                 if (demoTeacher) demoTeacher.draw(ctx, false);
                 if (demoStudent) demoStudent.draw(ctx, false);
             } else {
@@ -1972,26 +1973,26 @@
         document.getElementById('start-btn').addEventListener('click', startGame);
         document.getElementById('restart-btn').addEventListener('click', startGame);
         document.getElementById('back-menu-btn').addEventListener('click', () => {
-            gameState = 'START';
+            gameState = GAME_STATE.START;
             gameoverScreen.classList.add('hidden');
             startScreen.classList.remove('hidden');
         });
 
         document.getElementById('pause-btn').addEventListener('click', () => {
-            if (gameState === 'PLAYING') {
-                gameState = 'PAUSED';
+            if (gameState === GAME_STATE.PLAYING) {
+                gameState = GAME_STATE.PAUSED;
                 pauseScreen.classList.remove('hidden');
             }
         });
         document.getElementById('resume-btn').addEventListener('click', () => {
-            if (gameState === 'PAUSED') {
-                gameState = 'PLAYING';
+            if (gameState === GAME_STATE.PAUSED) {
+                gameState = GAME_STATE.PLAYING;
                 lastTime = performance.now();
                 pauseScreen.classList.add('hidden');
             }
         });
         document.getElementById('quit-btn').addEventListener('click', () => {
-            gameState = 'START';
+            gameState = GAME_STATE.START;
             pauseScreen.classList.add('hidden');
             hud.classList.add('hidden');
             touchControls.classList.add('hidden');
@@ -2008,14 +2009,14 @@
 
         function handleJumpAction(e) {
             if (e) e.preventDefault();
-            if (gameState === 'PLAYING' && player) {
+            if (gameState === GAME_STATE.PLAYING && player) {
                 const jumped = player.jump();
                 if (jumped) sfx.playJump(player.jumpCount === 2);
             }
         }
         function handleSlideAction(e) {
             if (e) e.preventDefault();
-            if (gameState === 'PLAYING' && player) {
+            if (gameState === GAME_STATE.PLAYING && player) {
                 player.slide();
                 sfx.playSlide();
             }
@@ -2039,7 +2040,7 @@
         btnSkill.addEventListener('mousedown', handleSkillAction);
 
         window.addEventListener('keydown', (e) => {
-            if (gameState !== 'PLAYING') return;
+            if (gameState !== GAME_STATE.PLAYING) return;
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 e.preventDefault();
                 handleJumpAction();

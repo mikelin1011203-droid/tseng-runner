@@ -307,14 +307,16 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 
 **`game/game-state.js`**
 
-集中管理遊戲狀態。
+集中管理遊戲狀態識別值。
 
-目前已知遊戲狀態：
+目前已匯出不可變的 `GAME_STATE` 物件：
 
-- `START`
-- `PLAYING`
-- `PAUSED`
-- `GAMEOVER`
+- `GAME_STATE.START`
+- `GAME_STATE.PLAYING`
+- `GAME_STATE.PAUSED`
+- `GAME_STATE.GAMEOVER`
+
+本階段先將狀態名稱與主程式分離。可變的遊戲狀態仍由主程式中的 `gameState` 變數管理；後續需盤點各模組的讀寫需求，再逐步建立明確的狀態管理介面。
 
 **`game/game.js`**
 
@@ -414,7 +416,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | SoundEngine     | Web Audio API 音效系統      | 已拆分     |
 | Pixel Art       | 角色、障礙物、道具素材      | 已拆分     |
 | Entity Classes  | 角色、障礙物、收集道具      | 已拆分     |
-| Game State      | 遊戲狀態與全域變數          | 初步盤點   |
+| Game State      | 遊戲狀態與全域變數          | 部分拆分   |
 | Game Logic      | 更新、碰撞、生成與遊戲流程  | 待完整盤點 |
 | Renderer        | Canvas 繪圖                 | 待完整盤點 |
 | Input           | 鍵盤及手機操作              | 待完整盤點 |
@@ -507,7 +509,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | 3    | 拆分像素圖像素材       | 高       | 已拆分，待瀏覽器驗證 |
 | 4    | 拆分圖像繪製函式       | 高       | 已完成               |
 | 5    | 拆分遊戲實體類別       | 高       | 待執行               |
-| 6    | 整理遊戲狀態與核心邏輯 | 高       | 待執行               |
+| 6    | 整理遊戲狀態與核心邏輯 | 高       | 部分完成（狀態列舉已拆分） |
 | 7    | 拆分 Canvas Renderer   | 高       | 待執行               |
 | 8    | 拆分輸入控制           | 中       | 待執行               |
 | 9    | 拆分 UI 模組           | 中       | 待執行               |
@@ -573,6 +575,7 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 | RunnerEntity | `PUBLIC/js/entities/runner-entity.js` | 已拆分 |
 | Obstacle | `PUBLIC/js/entities/obstacle.js` | 已拆分 |
 | Collectible | `PUBLIC/js/entities/collectible.js` | 已拆分 |
+| GAME_STATE | `PUBLIC/js/game/game-state.js` | 狀態列舉已拆分；可變狀態待整理 |
 
 以上模組已從 `PUBLIC/index.html` 分離，並使用 JavaScript ES Modules 的 `import` 與 `export` 管理依賴。
 
@@ -585,10 +588,11 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 5. 音效系統。
 6. 像素圖像素材與繪圖函式。
 7. 角色、障礙物及收集道具實體類別。
+8. 遊戲狀態列舉。
 
 接下來需要完成：
 
-1. Game State 與全域變數整理。
+1. 將可變 Game State 與全域變數逐步移入明確的狀態管理介面。
 2. Game Logic 遊戲核心邏輯拆分。
 3. Canvas Renderer 繪圖流程拆分。
 4. 鍵盤及手機觸控輸入模組。
@@ -597,6 +601,6 @@ Firebase 資料處理不應直接操作 HTML DOM。雲端連線狀態的畫面�
 7. HTML、CSS、JavaScript 進一步分離。
 8. 完整模組依賴圖及最終資料夾結構確認。
 
-**測試狀態：** 三個遊戲實體模組及 `index.html` 的模組腳本均通過靜態語法檢查。本機 Chrome 瀏覽器驗證通過，角色、障礙物、收集道具及其他已測試的遊戲功能均正常。Console 僅出現 Tailwind CDN 正式環境警告及 favicon.ico 404，未發現影響遊戲運作的錯誤。手機裝置與 Firebase Hosting 部署仍待獨立驗證。
+**測試狀態：** 三個遊戲實體模組、遊戲狀態模組及 `index.html` 的模組腳本均通過靜態語法檢查。本機 Chrome 瀏覽器驗證通過；手機裝置與 Firebase Hosting 部署仍待獨立驗證。
 
 **最終目標：** 在完整保留現有遊戲功能的前提下，將原本集中於單一 HTML 檔案的程式，逐步轉換為結構清楚、職責分離、容易維護與擴充的 JavaScript ES Modules 專案。

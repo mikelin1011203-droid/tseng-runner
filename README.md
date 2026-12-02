@@ -83,15 +83,17 @@ tseng-runner/
         │   ├── runner-entity.js
         │   ├── obstacle.js
         │   └── collectible.js
+        ├── game/
+        │   └── game-state.js
         └── graphics/
             ├── pixel-art.js
             ├── character-sprites.js
             └── object-sprites.js
 ```
 
-目前已完成音效引擎、像素矩陣繪圖函式，以及角色、障礙物與道具 Sprite 素材的模組化。
+目前已完成音效引擎、像素矩陣繪圖函式、角色及物件 Sprite 素材、三種遊戲實體，以及遊戲狀態列舉的模組化。
 
-後續將持續拆分遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組。
+後續將持續整理可變遊戲狀態，並拆分遊戲邏輯、渲染、特效、輸入控制、Firebase 與 UI 等模組。
 
 詳細規劃請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
