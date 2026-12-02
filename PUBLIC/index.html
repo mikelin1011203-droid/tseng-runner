@@ -646,6 +646,7 @@
         import { Obstacle } from './js/entities/obstacle.js';
         import { Collectible } from './js/entities/collectible.js';
         import { GAME_STATE } from './js/game/game-state.js';
+        import { checkAABB } from './js/game/collision.js';
 
 
         const sfx = new SoundEngine();
@@ -868,15 +869,6 @@
                 life: 0.95,
                 maxLife: 0.95
             });
-        }
-
-        function checkAABB(a, b) {
-            return (
-                a.x < b.x + b.width &&
-                a.x + a.width > b.x &&
-                a.y < b.y + b.height &&
-                a.y + a.height > b.y
-            );
         }
 
         function drawBackground() {
