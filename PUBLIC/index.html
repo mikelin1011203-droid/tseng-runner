@@ -868,6 +868,7 @@
 
             timerState.hitstopTimer = 0;
             timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
 
             runtimeState.obstacles = [];
             runtimeState.collectibles = [];
@@ -1738,6 +1739,8 @@
         document.getElementById('restart-btn').addEventListener('click', startGame);
         document.getElementById('back-menu-btn').addEventListener('click', () => {
             gameSession.status = GAME_STATE.START;
+            timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
             gameoverScreen.classList.add('hidden');
             startScreen.classList.remove('hidden');
         });
@@ -1757,6 +1760,8 @@
         });
         document.getElementById('quit-btn').addEventListener('click', () => {
             gameSession.status = GAME_STATE.START;
+            timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
             pauseScreen.classList.add('hidden');
             hud.classList.add('hidden');
             touchControls.classList.add('hidden');
