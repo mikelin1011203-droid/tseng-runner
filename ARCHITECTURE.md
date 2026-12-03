@@ -75,6 +75,7 @@ PUBLIC/
     ├── game/
     │   ├── game-state.js
     │   ├── runtime-state.js
+    │   ├── timer-state.js
     │   ├── game-config.js
     │   ├── game.js
     │   ├── game-initializer.js
@@ -324,7 +325,7 @@ Session 狀態目前包含：
 - `mode`：TEACHER 或 STUDENT。
 - `studentGender`：BOY 或 GIRL。
 
-主程式透過 `gameSession` 物件讀取及更新這三項狀態。其餘遊戲執行期數值與計時器仍待後續整理。
+主程式透過 `gameSession` 物件讀取及更新這三項狀態。遊戲計時器已由 `game/timer-state.js` 集中管理；其餘遊戲執行期數值仍待後續整理。
 
 **`game/runtime-state.js`**
 
@@ -342,6 +343,25 @@ Runtime State 包含：
 - `particles`、`dinoAfterimages`、`floatingTexts`：畫面特效集合。
 
 每次呼叫都會建立獨立的物件與陣列。此模組不處理 DOM、Canvas、遊戲規則或計分邏輯。
+
+**`game/timer-state.js`**
+
+集中管理遊戲執行期間的倒數計時器。
+
+目前已匯出：
+
+- `createTimerState()`：建立新的計時器狀態物件。
+
+目前涵蓋：
+
+- 捕捉冷卻與障礙物生成計時。
+- 老師提示與怒氣計時。
+- 學生里程碑、Fever Mode 及閃電加速計時。
+- 技能冷卻與技能持續時間。
+- 玩家及 NPC 對話氣泡計時。
+- 碰撞停頓與畫面震動計時。
+
+此模組只保存計時器狀態，不執行倒數運算；倒數更新仍由遊戲主程式負責。
 
 **`game/game.js`**
 
@@ -447,6 +467,7 @@ Runtime State 包含：
 | Entity Classes  | 角色、障礙物、收集道具      | 已拆分     |
 | Game State      | Session 與 Runtime State    | 部分拆分   |
 | Runtime State   | 角色參照與動態物件集合      | 已拆分     |
+| Timer State     | 遊戲倒數計時器              | 已拆分     |
 | Game Logic      | 更新、碰撞、生成與遊戲流程  | 部分拆分   |
 | Renderer        | Canvas 繪圖                 | 部分拆分   |
 | Input           | 鍵盤及手機操作              | 待完整盤點 |
@@ -539,7 +560,7 @@ Runtime State 包含：
 | 3    | 拆分像素圖像素材       | 高       | 已完成（本機瀏覽器驗證）                                                      |
 | 4    | 拆分圖像繪製函式       | 高       | 已完成                                                                        |
 | 5    | 拆分遊戲實體類別       | 高       | 已完成（靜態及本機瀏覽器驗證）                                                |
-| 6    | 整理遊戲狀態與核心邏輯 | 高       | 部分完成（Session、Runtime State 及 AABB 碰撞已拆分；其餘數值與計時器待整理） |
+| 6    | 整理遊戲狀態與核心邏輯 | 高       | 部分完成（Session、Runtime State、Timer State 及 AABB 碰撞已拆分；其餘數值待整理） |
 | 7    | 拆分 Canvas Renderer   | 高       | 已完成（繪圖函式與 renderGameFrame 畫面協調流程已拆分）                       |
 | 8    | 拆分輸入控制           | 中       | 待執行                                                                        |
 | 9    | 拆分 UI 模組           | 中       | 待執行                                                                        |
@@ -607,6 +628,7 @@ Runtime State 包含：
 | Collectible                    | `PUBLIC/js/entities/collectible.js`       | 已拆分                                  |
 | GAME_STATE / createGameSession | `PUBLIC/js/game/game-state.js`            | 流程、模式及角色性別 Session 狀態已集中 |
 | Runtime State                  | `PUBLIC/js/game/runtime-state.js`         | 角色參照與動態物件集合已集中            |
+| Timer State                    | `PUBLIC/js/game/timer-state.js`           | 遊戲倒數計時器已集中                    |
 | checkAABB                      | `PUBLIC/js/game/collision.js`             | 已拆分                                  |
 | drawSpeechBubble               | `PUBLIC/js/graphics/renderer.js`          | 已拆分                                  |
 | drawBackground                 | `PUBLIC/js/graphics/renderer.js`          | 已拆分                                  |
@@ -638,10 +660,11 @@ Runtime State 包含：
 15. Canvas 完整畫面繪製協調函式。
 16. 遊戲流程狀態、模式及學生角色性別 Session 狀態物件。
 17. Runtime State 角色參照與動態物件集合。
+18. Timer State 遊戲倒數計時器。
 
 接下來需要完成：
 
-1. 將其餘遊戲執行期數值與計時器逐步納入狀態管理。
+1. 將其餘遊戲執行期數值與計分狀態逐步納入狀態管理。
 2. Game Logic 的更新、生成與主迴圈拆分。
 3. 鍵盤及手機觸控輸入模組。
 4. UI Events 與 DOM 事件整理。
@@ -649,6 +672,6 @@ Runtime State 包含：
 6. HTML、CSS、JavaScript 進一步分離。
 7. 完整模組依賴圖及最終資料夾結構確認。
 
-**測試狀態：** 三個遊戲實體模組、遊戲狀態模組、AABB 碰撞模組及 Renderer 模組均通過靜態語法檢查。本機 Chrome 已確認先前遊戲實體、碰撞、背景、粒子及浮動文字模組運作正常；防護盾與震波繪製函式拆分後已完成本機 Chrome 顯示確認；角色殘影拆分已通過本機 Chrome 驗證；renderGameFrame 本次整合後仍需完整瀏覽器驗證；Runtime State 整合後亦需執行完整瀏覽器回歸測試。手機裝置與 Firebase Hosting 部署仍待獨立驗證。
+**測試狀態：** 三個遊戲實體模組、遊戲狀態模組、AABB 碰撞模組及 Renderer 模組均通過靜態語法檢查。本機 Chrome 已確認先前遊戲實體、碰撞、背景、粒子及浮動文字模組運作正常；防護盾與震波繪製函式拆分後已完成本機 Chrome 顯示確認；角色殘影拆分已通過本機 Chrome 驗證；renderGameFrame 本次整合後仍需完整瀏覽器驗證；Runtime State 與 Timer State 整合後亦需執行完整瀏覽器回歸測試。手機裝置與 Firebase Hosting 部署仍待獨立驗證。
 
 **最終目標：** 在完整保留現有遊戲功能的前提下，將原本集中於單一 HTML 檔案的程式，逐步轉換為結構清楚、職責分離、容易維護與擴充的 JavaScript ES Modules 專案。

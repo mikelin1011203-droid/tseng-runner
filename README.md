@@ -86,7 +86,8 @@ tseng-runner/
         ├── game/
         │   ├── collision.js
         │   ├── game-state.js
-        │   └── runtime-state.js
+        │   ├── runtime-state.js
+        │   └── timer-state.js
         └── graphics/
             ├── pixel-art.js
             ├── character-sprites.js
@@ -94,9 +95,9 @@ tseng-runner/
             └── renderer.js
 ```
 
-目前已完成音效引擎、像素矩陣繪圖函式、角色及物件 Sprite 素材、三種遊戲實體、遊戲流程 Session 狀態、Runtime State、AABB 碰撞判定，以及 Canvas 對話氣泡、背景、粒子、浮動文字、防護盾、震波、角色殘影與完整畫面繪製協調流程的模組化。
+目前已完成音效引擎、像素矩陣繪圖函式、角色及物件 Sprite 素材、三種遊戲實體、遊戲流程 Session 狀態、Runtime State、Timer State、AABB 碰撞判定，以及 Canvas 對話氣泡、背景、粒子、浮動文字、防護盾、震波、角色殘影與完整畫面繪製協調流程的模組化。
 
-後續將持續整理其餘遊戲執行期數值與計時器、遊戲邏輯、輸入控制、Firebase 與 UI 等模組。
+後續將持續整理其餘遊戲執行期數值、遊戲邏輯、輸入控制、Firebase 與 UI 等模組。
 
 詳細規劃請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
