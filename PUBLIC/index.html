@@ -624,6 +624,7 @@
         import { createTimerState } from './js/game/timer-state.js';
         import { createGameplayState } from './js/game/gameplay-state.js';
         import { createVisualState } from './js/game/visual-state.js';
+        import { createAppState } from './js/game/app-state.js';
 
 
         const sfx = new SoundEngine();
@@ -672,11 +673,7 @@
         const timerState = createTimerState();
         const gameplayState = createGameplayState();
         const visualState = createVisualState();
-        let bestScore = 0;
-        let playerName = '';
-        let localRecords = [];
-        let activeLbTab = 'TEACHER';
-        let latestRecordId = '';
+        const appState = createAppState();
         const TEACHER_TARGET_CATCH = 29;
         const BOY_STUDENT_COUNT = 13;
         const TEACHER_MAX_HP = 100;
@@ -698,8 +695,6 @@
         const SKILL_MAX_CD_STUDENT = 8.5;
 
 
-        let rotateDismissed = false;
-        let lastTime = 0;
 
         function resizeCanvas() {
             const rect = canvas.parentElement.getBoundingClientRect();
@@ -727,7 +722,7 @@
                 runtimeState.demoStudent.y = visualState.groundY - runtimeState.demoStudent.height;
             }
 
-            if (!rotateDismissed && visualState.height > visualState.width && gameSession.status === GAME_STATE.PLAYING) {
+            if (!appState.rotateDismissed && visualState.height > visualState.width && gameSession.status === GAME_STATE.PLAYING) {
                 rotateBanner.classList.remove('hidden');
             } else {
                 rotateBanner.classList.add('hidden');
@@ -837,9 +832,9 @@
             sfx.init();
             const nameInputEl = document.getElementById('player-name-input');
             const rawName = nameInputEl ? nameInputEl.value.trim() : '';
-            playerName = rawName || (gameSession.mode === 'TEACHER' ? '熱血曾老師' : (gameSession.studentGender === 'GIRL' ? '疾風女同學' : '暴龍男同學'));
+            appState.playerName = rawName || (gameSession.mode === 'TEACHER' ? '熱血曾老師' : (gameSession.studentGender === 'GIRL' ? '疾風女同學' : '暴龍男同學'));
             if (nameInputEl && !rawName) {
-                nameInputEl.value = playerName;
+                nameInputEl.value = appState.playerName;
             }
 
             gameSession.status = GAME_STATE.PLAYING;
@@ -920,7 +915,7 @@
             touchControls.classList.remove('hidden');
             skillCdOverlay.classList.add('hidden');
 
-            lastTime = performance.now();
+            appState.lastTime = performance.now();
         }
 
         function getMergedSortedRecords(mode) {
@@ -932,7 +927,7 @@
                 recordMap.set(key, cr);
             }
 
-            for (const lr of localRecords) {
+            for (const lr of appState.localRecords) {
                 const key = lr.clientRecordId || `${lr.name}_${lr.createdAt}`;
                 if (!recordMap.has(key)) {
                     recordMap.set(key, lr);
@@ -966,7 +961,7 @@
             const listEl = document.getElementById('leaderboard-list');
             if (!listEl) return;
 
-            const records = getMergedSortedRecords(activeLbTab);
+            const records = getMergedSortedRecords(appState.activeLbTab);
             if (records.length === 0) {
                 listEl.innerHTML = `<div class="text-center text-slate-400 text-xs py-10 font-bold">目前還沒有人留下紀錄，快來搶下第 1 名！</div>`;
                 return;
@@ -987,7 +982,7 @@
                     rowBg = 'bg-orange-950/50 border-orange-500/60';
                 }
 
-                const isCurrentRun = latestRecordId && rec.clientRecordId === latestRecordId;
+                const isCurrentRun = appState.latestRecordId && rec.clientRecordId === appState.latestRecordId;
                 if (isCurrentRun) {
                     rowBg += ' ring-2 ring-emerald-400';
                 }
@@ -1033,10 +1028,10 @@
         }
 
         function openLeaderboard(defaultTab) {
-            activeLbTab = defaultTab || gameSession.mode;
+            appState.activeLbTab = defaultTab || gameSession.mode;
             const tabT = document.getElementById('lb-tab-teacher');
             const tabS = document.getElementById('lb-tab-student');
-            if (activeLbTab === 'TEACHER') {
+            if (appState.activeLbTab === 'TEACHER') {
                 tabT.classList.add('selected');
                 tabS.classList.remove('selected');
             } else {
@@ -1060,20 +1055,18 @@
             visualState.screenShakeIntensity = 0;
 
             const finalMeters = Math.floor(gameplayState.distance);
-            if (finalMeters > bestScore) {
-                bestScore = finalMeters;
+            if (finalMeters > appState.bestScore) {
+                appState.bestScore = finalMeters;
             }
             const menuBestEl = document.getElementById('menu-best-score');
-            if (menuBestEl) menuBestEl.textContent = bestScore;
+            if (menuBestEl) menuBestEl.textContent = appState.bestScore;
 
-            const progressVal = gameSession.mode === 'TEACHER'
-                ? catchCount
-                : gameplayState.highestMilestoneReached;
+            const progressVal = gameSession.mode === 'TEACHER' ? gameplayState.catchCount : gameplayState.highestMilestoneReached;
 
-            latestRecordId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            appState.latestRecordId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
             const newRecord = {
-                clientRecordId: latestRecordId,
-                name: playerName || '無名玩家',
+                clientRecordId: appState.latestRecordId,
+                name: appState.playerName || '無名玩家',
                 mode: gameSession.mode,
                 gender: gameSession.studentGender,
                 isVictory: Boolean(isVictory),
@@ -1081,7 +1074,7 @@
                 distance: finalMeters,
                 createdAt: Date.now()
             };
-            localRecords.push(newRecord);
+            appState.localRecords.push(newRecord);
 
             const cardEl = document.getElementById('gameover-card');
             const badgeEl = document.getElementById('gameover-badge');
@@ -1151,13 +1144,13 @@
 
             reasonEl.textContent = reasonText;
             document.getElementById('final-score').textContent = finalMeters;
-            document.getElementById('best-score').textContent = bestScore;
+            document.getElementById('best-score').textContent = appState.bestScore;
             document.getElementById('gameover-player-name').textContent = newRecord.name;
 
             const rankPosEl = document.getElementById('gameover-rank-pos');
             const updateMyRankDisplay = () => {
                 const sorted = getMergedSortedRecords(gameSession.mode);
-                const myIdx = sorted.findIndex(r => r.clientRecordId === latestRecordId);
+                const myIdx = sorted.findIndex(r => r.clientRecordId === appState.latestRecordId);
                 if (myIdx !== -1) {
                     rankPosEl.textContent = `目前排名：第 ${myIdx + 1} 名 / 共 ${sorted.length} 筆`;
                 }
@@ -1492,11 +1485,12 @@
                 timerState.spawnTimer = Math.max(minInterval, baseInterval - gameplayState.distance * 0.0012);
             }
 
+            const worldSpeed = gameplayState.currentSpeed * (gameSession.mode === 'STUDENT' ? 1.16 : 1.0);
+
             const pBox = runtimeState.player.getHitbox();
             for (let i = runtimeState.obstacles.length - 1; i >= 0; i--) {
                 const obs = runtimeState.obstacles[i];
-                const obsSpeed = (gameSession.mode === 'STUDENT') ? gameplayState.currentSpeed * 1.16 : gameplayState.currentSpeed;
-                obs.update(dt, obsSpeed);
+                obs.update(dt, worldSpeed);
 
                 if (gameSession.mode === 'TEACHER' && timerState.skillActiveTimer > 0 && obs.x < visualState.shockwaveX + 40 && obs.x > runtimeState.player.x) {
                     spawnParticles(obs.x + 16, obs.y + 16, '#f472b6', 8);
@@ -1573,7 +1567,7 @@
 
             for (let i = runtimeState.collectibles.length - 1; i >= 0; i--) {
                 const item = runtimeState.collectibles[i];
-                item.update(dt, gameplayState.currentSpeed);
+                item.update(dt, worldSpeed);
 
                 if (checkAABB(pBox, item.getHitbox())) {
                     sfx.playCollect();
@@ -1698,9 +1692,9 @@
         }
 
         function gameLoop(timestamp) {
-            if (!lastTime) lastTime = timestamp;
-            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
-            lastTime = timestamp;
+            if (!appState.lastTime) appState.lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - appState.lastTime) / 1000);
+            appState.lastTime = timestamp;
 
             update(dt);
             render();
@@ -1757,7 +1751,7 @@
         document.getElementById('resume-btn').addEventListener('click', () => {
             if (gameSession.status === GAME_STATE.PAUSED) {
                 gameSession.status = GAME_STATE.PLAYING;
-                lastTime = performance.now();
+                appState.lastTime = performance.now();
                 pauseScreen.classList.add('hidden');
             }
         });
@@ -1773,7 +1767,7 @@
         });
 
         document.getElementById('dismiss-rotate-btn').addEventListener('click', () => {
-            rotateDismissed = true;
+            appState.rotateDismissed = true;
             rotateBanner.classList.add('hidden');
         });
 
@@ -1828,7 +1822,7 @@
             runtimeState.demoTeacher = new RunnerEntity('TEACHER', visualState.groundY, visualState.width * 0.32);
             runtimeState.demoStudent = new RunnerEntity('STUDENT', visualState.groundY, visualState.width * 0.32 + 135);
             const menuBestEl = document.getElementById('menu-best-score');
-            if (menuBestEl) menuBestEl.textContent = bestScore;
+            if (menuBestEl) menuBestEl.textContent = appState.bestScore;
             requestAnimationFrame(gameLoop);
         };
     </script>

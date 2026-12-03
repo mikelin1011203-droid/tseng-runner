@@ -41,3 +41,6 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# Local backup files
+*.app-state-backup
