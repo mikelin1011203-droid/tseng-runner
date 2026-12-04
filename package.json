@@ -3,6 +3,6 @@
     "tailwindcss": "^3.4.17"
   },
   "scripts": {
-    "build:css": "tailwindcss -i ./PUBLIC/css/input.css -o ./PUBLIC/css/output.css --minify"
+    "build:css": "tailwindcss -i ./PUBLIC/css/input.css -o ./PUBLIC/css/output.css --minify && node -e \"const fs=require('node:fs');const p='PUBLIC/css/output.css';if(!fs.readFileSync(p,'utf8').endsWith(String.fromCharCode(10)))fs.appendFileSync(p,String.fromCharCode(10))\""
   }
 }
