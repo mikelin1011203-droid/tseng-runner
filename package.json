@@ -1,0 +1,8 @@
+{
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  },
+  "scripts": {
+    "build:css": "tailwindcss -i ./PUBLIC/css/input.css -o ./PUBLIC/css/output.css --minify"
+  }
+}
