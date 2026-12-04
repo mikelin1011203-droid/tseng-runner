@@ -1,8 +1,8 @@
 # 跑跑曾老師（Tseng Runner）— 程式架構規劃
 
-**文件版本：** 1.0  
-**專案名稱：** Tseng Runner  
-**技術架構：** HTML5 Canvas + JavaScript ES Modules + Firebase  
+**文件版本：** 1.0
+**專案名稱：** Tseng Runner
+**技術架構：** HTML5 Canvas + JavaScript ES Modules + Firebase
 **目前分支：** `develop`
 **文件狀態：** 漸進式模組化重構階段
 
