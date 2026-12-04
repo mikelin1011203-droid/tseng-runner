@@ -50,16 +50,16 @@
 
 ## 技術架構
 
-| 技術                    | 用途           |
-| ----------------------- | -------------- |
-| HTML5                   | 網頁結構       |
-| CSS                     | 遊戲介面與樣式 |
-| JavaScript              | 遊戲邏輯與互動 |
-| HTML5 Canvas            | 遊戲畫面繪製   |
-| Tailwind CSS CDN        | 部分介面樣式   |
-| Firebase Authentication | 使用者驗證     |
-| Cloud Firestore         | 雲端排行榜資料 |
-| Firebase Hosting        | 網頁部署與託管 |
+| 技術                    | 用途                    |
+| ----------------------- | ----------------------- |
+| HTML5                   | 網頁結構                |
+| CSS                     | 遊戲介面與樣式          |
+| JavaScript              | 遊戲邏輯與互動          |
+| HTML5 Canvas            | 遊戲畫面繪製            |
+| Tailwind CSS 3.4        | 本地 CSS 建置與介面樣式 |
+| Firebase Authentication | 使用者驗證              |
+| Cloud Firestore         | 雲端排行榜資料          |
+| Firebase Hosting        | 網頁部署與託管          |
 
 Firebase 使用 CDN 載入 SDK，不需要透過 npm 安裝 Firebase 套件。
 
