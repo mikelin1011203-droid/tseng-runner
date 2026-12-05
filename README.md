@@ -38,7 +38,7 @@
 - 音效系統
 - 暫停與重新開始
 - 手機觸控操作
-- 本機成績紀錄與雲端排行榜
+- 暫存成績與雲端排行榜
 
 ## 操作方式
 
@@ -50,37 +50,95 @@
 
 ## 技術架構
 
-| 技術                    | 用途           |
-| ----------------------- | -------------- |
-| HTML5                   | 網頁結構       |
-| CSS                     | 遊戲介面與樣式 |
-| JavaScript              | 遊戲邏輯與互動 |
-| HTML5 Canvas            | 遊戲畫面繪製   |
-| Tailwind CSS CDN        | 部分介面樣式   |
-| Firebase Authentication | 使用者驗證     |
-| Cloud Firestore         | 雲端排行榜資料 |
-| Firebase Hosting        | 網頁部署與託管 |
+| 技術                    | 用途                    |
+| ----------------------- | ----------------------- |
+| HTML5                   | 網頁結構                |
+| CSS                     | 遊戲介面與樣式          |
+| JavaScript              | 遊戲邏輯與互動          |
+| HTML5 Canvas            | 遊戲畫面繪製            |
+| Tailwind CSS 3.4        | 本地 CSS 建置與介面樣式 |
+| Firebase Authentication | 使用者驗證              |
+| Cloud Firestore         | 雲端排行榜資料          |
+| Firebase Hosting        | 網頁部署與託管          |
 
 Firebase 使用 CDN 載入 SDK，不需要透過 npm 安裝 Firebase 套件。
 
-## 專案結構
+## 開發環境與依賴管理
 
-目前遊戲主要程式仍集中在 `PUBLIC/index.html`，正在逐步進行模組化重構。
+### 環境需求
+
+- Node.js 22
+- npm
+- Python 3
+
+### 安裝依賴
+
+```bash
+npm ci
+```
+
+本專案使用 `package-lock.json` 鎖定依賴版本，確保安裝結果一致。
+
+若新增、移除或更新 npm 套件，必須同步提交 `package.json` 與 `package-lock.json`。
+
+### CSS 建置
+
+本專案使用 Tailwind CSS 產生樣式檔案。
+
+修改 `PUBLIC/css/input.css` 後，執行：
+
+```bash
+npm run build:css
+```
+
+此指令會將編譯結果輸出至 `PUBLIC/css/output.css`。
+
+### 程式碼品質檢查
+
+本專案使用 pre-commit 執行提交前檢查。
+
+安裝工具：
+
+```bash
+python -m pip install pre-commit
+```
+
+執行所有檢查：
+
+```bash
+pre-commit run --all-files
+```
+
+### 專案結構
+
+目前遊戲已逐步拆分為多個 JavaScript 模組，並持續進行模組化重構與整合測試。
 
 ```text
 tseng-runner/
-├── ARCHITECTURE.md
-├── LICENSE
-├── README.md
-├── firebase.json
-└── PUBLIC/
-    ├── 404.html
-    └── index.html
+├── .github/
+│   └── workflows/       # GitHub Actions 工作流程
+├── PUBLIC/
+│   ├── css/             # CSS 樣式與編譯結果
+│   ├── js/              # 遊戲 JavaScript 模組
+│   ├── index.html       # 遊戲主頁面
+│   └── 404.html         # Firebase 錯誤頁面
+├── firebase.json        # Firebase Hosting 設定
+├── package.json         # npm 套件與指令
+└── package-lock.json    # npm 依賴鎖定檔
 ```
 
-未來預計將遊戲程式拆分為音效、素材、遊戲邏輯、角色實體、渲染、特效、輸入控制、Firebase 與 UI 等模組。
+目前已完成音效引擎、像素矩陣繪圖函式、角色及物件 Sprite 素材、三種遊戲實體、遊戲流程 Session 狀態、Gameplay State、Runtime State、Timer State、AABB 碰撞判定，以及 Canvas 對話氣泡、背景、粒子、浮動文字、防護盾、震波、角色殘影與完整畫面繪製協調流程的模組化。
 
-詳細規劃請參閱 [ARCHITECTURE.md](https://ARCHITECTURE.md?utm_source=chatgpt.com)。
+後續將持續整理畫面、輸入控制、遊戲邏輯、Firebase 與 UI 等模組。
+
+詳細規劃請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+### CI/CD 自動化
+
+本專案使用 GitHub Actions 自動執行檢查與部署。
+
+- **CI**：推送至 `develop` 或建立以 `main` 為目標的 Pull Request 時，執行依賴安裝、CSS 建置及 pre-commit 檢查。
+- **Deploy**：推送至 `main` 時，重新建置 CSS，並透過 Firebase Hosting 部署網站。
 
 ## **本機執行**
 
@@ -127,7 +185,9 @@ Firebase Web API Key 會出現在前端程式碼中，不應將它視為伺服�
 
 本專案已使用 `firebase.json` 將 Firebase Hosting 的公開目錄設定為 `PUBLIC`。
 
-安裝 Firebase CLI 並完成登入及專案設定後，可以使用：
+除了 GitHub Actions 自動部署外，也可以使用 Firebase CLI 手動部署。
+
+完成 Firebase CLI 登入及專案設定後，執行：
 
 ```
 firebase deploy --only hosting
@@ -144,7 +204,7 @@ firebase deploy --only hosting
 - 角色選擇
 - 障礙物與道具系統
 - 技能與特殊效果
-- 本機成績紀錄
+- 遊戲期間成績暫存
 - Firebase 雲端排行榜
 - 手機觸控操作
 - Firebase Hosting 部署設定

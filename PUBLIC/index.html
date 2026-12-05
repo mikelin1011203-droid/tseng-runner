@@ -6,7 +6,8 @@
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>跑跑曾老師 - 16-Bit 深夜走廊追逐戰</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/css/output.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Press+Start+2P&display=swap"
@@ -617,624 +618,26 @@
 
     <script type="module">
         import { SoundEngine } from './js/audio/sound-engine.js';
+        import { RunnerEntity } from './js/entities/runner-entity.js';
+        import { Obstacle } from './js/entities/obstacle.js';
+        import { Collectible } from './js/entities/collectible.js';
+        import { GAME_STATE, createGameSession } from './js/game/game-state.js';
+        import { checkAABB } from './js/game/collision.js';
+        import { renderGameFrame } from './js/graphics/renderer.js';
+        import { createRuntimeState } from './js/game/runtime-state.js';
+        import { createTimerState } from './js/game/timer-state.js';
+        import { createGameplayState } from './js/game/gameplay-state.js';
+        import { createVisualState } from './js/game/visual-state.js';
+        import { createAppState } from './js/game/app-state.js';
+
+
         const sfx = new SoundEngine();
-
-        /**
-         * ==========================================
-         * 2. 16-Bit 像素矩陣精靈圖庫
-         * ==========================================
-         */
-        function drawPixelMatrix(ctx, matrix, palette, x, y, pixelSize) {
-            const px = Math.floor(x);
-            const py = Math.floor(y);
-            for (let row = 0; row < matrix.length; row++) {
-                const line = matrix[row];
-                for (let col = 0; col < line.length; col++) {
-                    const ch = line[col];
-                    if (ch !== '.' && palette[ch]) {
-                        ctx.fillStyle = palette[ch];
-                        ctx.fillRect(px + col * pixelSize, py + row * pixelSize, pixelSize, pixelSize);
-                    }
-                }
-            }
-        }
-
-        const TEACHER_PALETTE = {
-            'K': '#18181b',
-            'H': '#4a3228',
-            'A': '#cbd5e1',
-            'Y': '#facc15',
-            'S': '#fed7aa',
-            'C': '#fca5a5',
-            'G': '#e0f2fe',
-            'P': '#ffffff',
-            'M': '#9f1239',
-            'L': '#e11d48',
-            'W': '#fef3c7',
-            'D': '#1e1b4b',
-            'B': '#451a03'
-        };
-
-        const TEACHER_RUN_1 = [
-            '.....KKKKKK.....',
-            '....KHHHHHHK....',
-            '...KHAHHHHAAK...',
-            '....KKKKKKKK....',
-            '...KHAHHHHAAK...',
-            '..PKSSSSSSSSKP..',
-            '..PKGGKSSKGGKP..',
-            '...KCSKSSKSCK...',
-            '...KMMWWWWMMK...',
-            '..KMLMWWWWMMLK..',
-            '.KSSKMMWWMMKSSK.',
-            '.KKK.KDDDDK.KKK.',
-            '....KDDDDDDK....',
-            '...KDDDDDDDDK...',
-            '..KBBK....KBBK..',
-            '..KKK......KKK..'
-        ];
-
-        const TEACHER_RUN_2 = [
-            '................',
-            '.....KKKKKK.....',
-            '....KHHHHHHK....',
-            '...KHAHHHHAAK...',
-            '....KKKKKKKK....',
-            '...KHAHHHHAAK...',
-            '..PKSSSSSSSSKP..',
-            '..PKGGKSSKGGKP..',
-            '...KCSKSSKSCK...',
-            '...KMMWWWWMMK...',
-            '..KMLMWWWWMMLK..',
-            '..KKKMMWWMMKKK..',
-            '....KDDDDDDK....',
-            '...KDDDDDDDDK...',
-            '.....KBBKBBK....',
-            '.....KKK.KKK....'
-        ];
-
-        const TEACHER_SLIDE = [
-            '................',
-            '................',
-            '................',
-            '................',
-            '....KKKKKK......',
-            '...KHAHHHAK.....',
-            '..PKSSSSSSSSKP..',
-            '..PKGGKSSKGGKP..',
-            '.KMLMMWWWWMMKK..',
-            '.KSSKDDDDDDDDK..',
-            '.KKK.KDDDDDDKBBK',
-            '......KKKKKKKKKK'
-        ];
-
-        const STUDENT_PALETTE = {
-            'K': '#111827',
-            'H': '#78350f',
-            'S': '#fed7aa',
-            'W': '#ffffff',
-            'B': '#2563eb',
-            'N': '#1e3a8a',
-            'Y': '#facc15',
-            'R': '#ef4444'
-        };
-
-        const STUDENT_RUN_1 = [
-            '....KKKKKKKK....',
-            '...KHHHHHHHHK...',
-            '..KHHHHHHHHHHK..',
-            '..KHSSSSSSSSHK..',
-            '..KSSKSSSSKSSK..',
-            '..KSSSSSSSSSSK..',
-            '...KKKKKKKKKK...',
-            '.KKKWWWWWWWWKK..',
-            'KYYKWWWBBWWWSK..',
-            'KYYKWWWWWWWWKK..',
-            '.KK.KNNNNNNK....',
-            '....KNN..NNK....',
-            '...KSSK..KSSK...',
-            '..KRRK....KRRK..',
-            '..KKK......KKK..',
-            '................'
-        ];
-
-        const STUDENT_RUN_2 = [
-            '................',
-            '....KKKKKKKK....',
-            '...KHHHHHHHHK...',
-            '..KHHHHHHHHHHK..',
-            '..KHSSSSSSSSHK..',
-            '..KSSKSSSSKSSK..',
-            '..KSSSSSSSSSSK..',
-            '...KKKKKKKKKK...',
-            '.KKKWWWWWWWWKK..',
-            'KYYKWWWBBWWWSK..',
-            'KYYKWWWWWWWWKK..',
-            '.KK.KNNNNNNK....',
-            '.....KNNNNK.....',
-            '.....KSSKSSK....',
-            '....KRRKKRRK....',
-            '....KKK..KKK....'
-        ];
-
-        const STUDENT_SLIDE = [
-            '................',
-            '................',
-            '................',
-            '................',
-            '.....KKKKKKKK...',
-            '....KHHHHHHHHK..',
-            '...KHSSSSSSSSHK.',
-            '...KSSKSSSSKSSK.',
-            '.KKKWWWWWWWWKK..',
-            'KYYKWWWBBWWWSK..',
-            'KKKNNNNNNNNKRRK.',
-            '..KKKKKKKKKKKKK.'
-        ];
-
-        const GIRL_STUDENT_PALETTE = {
-            'K': '#111827',
-            'H': '#5c2b16',
-            'A': '#92400e',
-            'S': '#fed7aa',
-            'W': '#ffffff',
-            'P': '#f43f5e',
-            'B': '#ec4899',
-            'N': '#1e3a8a',
-            'Y': '#fde047',
-            'R': '#f43f5e'
-        };
-
-        const GIRL_RUN_1 = [
-            '...KKKKKKKKKK...',
-            '.KKHHHHHHHHHHKK.',
-            'KAAKHHHHHHHHKAAK',
-            'KAK.HSSSSSSHKAK.',
-            'KK..KSSKSSKSK.KK',
-            '....KSSSSSSSSK..',
-            '.....KKKKKKKK...',
-            '..KKKWWWWWWWWKK.',
-            '.KYYKWWWPPWWWSK.',
-            '.KYYKWWWWWWWWKK.',
-            '..KKKNNNNNNNNKK.',
-            '...KNNNNNNNNNNK.',
-            '....KSSK..KSSK..',
-            '...KRRK....KRRK.',
-            '...KKK......KKK.',
-            '................'
-        ];
-
-        const GIRL_RUN_2 = [
-            '................',
-            '...KKKKKKKKKK...',
-            '.KKHHHHHHHHHHKK.',
-            'KAAKHHHHHHHHKAAK',
-            'KAK.HSSSSSSHKAK.',
-            'KK..KSSKSSKSK.KK',
-            '....KSSSSSSSSK..',
-            '.....KKKKKKKK...',
-            '..KKKWWWWWWWWKK.',
-            '.KYYKWWWPPWWWSK.',
-            '.KYYKWWWWWWWWKK.',
-            '..KKKNNNNNNNNKK.',
-            '...KNNNNNNNNNNK.',
-            '.....KSSKSSK....',
-            '....KRRKKRRK....',
-            '....KKK..KKK....'
-        ];
-
-        const GIRL_SLIDE = [
-            '................',
-            '................',
-            '................',
-            '................',
-            '....KKKKKKKK....',
-            '.KKKHHHHHHHHK...',
-            'KAAKHSSSSSSSSHK.',
-            'KK..KSSKSSSSKSSK',
-            '.KKKWWWWWWWWKK..',
-            'KYYKWWWPPWWWSK..',
-            'KKKNNNNNNNNKRRK.',
-            '..KKKKKKKKKKKKK.'
-        ];
-
-        const STUDENT_DINO_1 = [
-            '................',
-            '................',
-            '................',
-            '.........KKKKKK.',
-            '........KHHHHHHK',
-            '.......KHSSSSSSK',
-            '.......KSSKSSKSK',
-            '....KKKKWWWWWWKK',
-            '..KKYYKKWWBBWWSK',
-            '.KYYYYKKWWWWWWKK',
-            '..KKKK.KNNNNK...',
-            '.......KNN..NK..',
-            '......KRRK..KRRK',
-            '......KKK....KKK'
-        ];
-
-        const STUDENT_DINO_2 = [
-            '................',
-            '................',
-            '................',
-            '.........KKKKKK.',
-            '........KHHHHHHK',
-            '.......KHSSSSSSK',
-            '.......KSSKSSKSK',
-            '....KKKKWWWWWWKK',
-            '..KKYYKKWWBBWWSK',
-            '.KYYYYKKWWWWWWKK',
-            '..KKKK.KNNNNK...',
-            '........KNNNNK..',
-            '.......KRRKKRRK.',
-            '.......KKK..KKK.'
-        ];
-
-        const OBSTACLE_PALETTE = {
-            'K': '#111827',
-            'B': '#2563eb',
-            'L': '#60a5fa',
-            'Y': '#facc15',
-            'W': '#f8fafc',
-            'G': '#94a3b8',
-            'R': '#ef4444',
-            'C': '#92400e',
-            'O': '#fb923c',
-            'D': '#b45309',
-            'M': '#64748b'
-        };
-
-        // 障礙物 1：藍黃書包 (地面低矮障礙)
-        const PIXEL_BAG = [
-            '....KKKKKK....',
-            '...KLLLLLLK...',
-            '..KBBBBBBBBK..',
-            '.KBBBBLLBBBBK.',
-            '.KBBYYYYYYBBK.',
-            '.KBBYKKKKYBBK.',
-            '.KBBBBBBBBBBK.',
-            '.KBBBBBBBBBBK.',
-            '..KKKKKKKKKK..'
-        ];
-
-        // 障礙物 2：校園課桌椅 (取代香蕉皮，一眼看懂的走廊路障)
-        const PIXEL_DESK = [
-            '.KKKKKKKKKKKK.',
-            'KDDDDDDDDDDDDK',
-            'KCCCCCCCCCCCCK',
-            '.KKKKKKKKKKKK.',
-            '..KMMK..KMMK..',
-            '..KMMK..KMMK..',
-            '..KMMK..KMMK..',
-            '..KMMK..KMMK..',
-            '..KKKK..KKKK..'
-        ];
-
-        // 障礙物 3：一疊紅字考卷/聯絡簿塔 (地面高障礙)
-        const PIXEL_PAPERS = [
-            '..KKKKKKKKKK..',
-            '.KWWWWWWWWWWK.',
-            '.KWWRRWWWWWWK.',
-            '.KGGGGGGGGGGK.',
-            '.KWWWWWWWWWWK.',
-            '.KWWWWWRRWWWK.',
-            '.KGGGGGGGGGGK.',
-            '.KWWWWWWWWWWK.',
-            '.KGGGGGGGGGGK.',
-            '.KWWWWWWWWWWK.',
-            '.KGGGGGGGGGGK.',
-            '.KWWWWWWWWWWK.',
-            '..KKKKKKKKKK..'
-        ];
-
-        // 障礙物 4：空中紙飛機 (滑鏟閃避)
-        const PIXEL_PLANE = [
-            '..........KK..',
-            '.......KKKWWK.',
-            '....KKKWWWWWK.',
-            '.KKKWWWWGGGGK.',
-            'KWWWWGGGKKKK..',
-            '.KKKKWWWK.....',
-            '.....KKKK.....'
-        ];
-
-        // 能量道具：黃金閃電 (取代咖啡杯，吃到加速並充能)
-        const PIXEL_LIGHTNING = [
-            '......KKKKK...',
-            '.....KYYYYK...',
-            '....KYYYYK....',
-            '...KYYYYK.....',
-            '..KYYYYYYYYK..',
-            '.KYYYYYYYYK...',
-            '.....KYYYK....',
-            '....KYYYK.....',
-            '...KYYYK......',
-            '..KYYYK.......',
-            '..KKKK........'
-        ];
-
-        /**
-         * ==========================================
-         * 3. 角色與障礙物類別
-         * ==========================================
-         */
-        class RunnerEntity {
-            constructor(role, groundY, xPos, gender = 'BOY') {
-                this.role = role;
-                this.gender = gender;
-                this.groundY = groundY;
-                this.pixelSize = 3;
-                this.normalWidth = 16 * this.pixelSize;
-                this.normalHeight = 16 * this.pixelSize;
-                this.slideWidth = 16 * this.pixelSize;
-                this.slideHeight = 12 * this.pixelSize;
-
-                this.width = this.normalWidth;
-                this.height = this.normalHeight;
-                this.x = xPos;
-                this.y = groundY - this.height;
-
-                this.vy = 0;
-                this.gravity = 2250;
-                this.jumpForce = -760;
-                this.jumpCount = 0;
-                this.maxJumps = 2;
-
-                this.isSliding = false;
-                this.slideTimer = 0;
-                this.slideDuration = 0.55;
-
-                this.runFrameTimer = 0;
-                this.runFrame = 0;
-                this.stumbleTimer = 0;
-                this.isDinoDash = false;
-                this.isGirlSpeedBoost = false;
-            }
-
-            jump() {
-                if (this.jumpCount < this.maxJumps) {
-                    if (this.isSliding) this.stopSlide();
-                    this.vy = this.jumpCount === 0 ? this.jumpForce : this.jumpForce * 0.92;
-                    this.jumpCount++;
-                    return true;
-                }
-                return false;
-            }
-
-            slide() {
-                if (this.jumpCount > 0) {
-                    this.vy = 920;
-                }
-                if (!this.isSliding) {
-                    this.isSliding = true;
-                    this.height = this.slideHeight;
-                    if (this.jumpCount === 0) {
-                        this.y = this.groundY - this.height;
-                    }
-                }
-                this.slideTimer = this.slideDuration;
-            }
-
-            stopSlide() {
-                this.isSliding = false;
-                this.height = this.normalHeight;
-                this.y = this.groundY - this.height;
-            }
-
-            update(dt) {
-                this.vy += this.gravity * dt;
-                this.y += this.vy * dt;
-
-                if (this.y + this.height >= this.groundY) {
-                    this.y = this.groundY - this.height;
-                    this.vy = 0;
-                    this.jumpCount = 0;
-                }
-
-                if (this.isSliding) {
-                    this.slideTimer -= dt;
-                    if (this.slideTimer <= 0) {
-                        this.stopSlide();
-                    }
-                }
-
-                if (this.stumbleTimer > 0) {
-                    this.stumbleTimer -= dt;
-                }
-
-                if (this.jumpCount === 0 && !this.isSliding) {
-                    this.runFrameTimer += dt;
-                    const animRate = (this.isDinoDash || this.isGirlSpeedBoost) ? 0.055 : 0.1;
-                    if (this.runFrameTimer >= animRate) {
-                        this.runFrameTimer = 0;
-                        this.runFrame = this.runFrame === 0 ? 1 : 0;
-                    }
-                }
-            }
-
-            draw(ctx, showFeverAura = false) {
-                ctx.save();
-
-                // 腳底像素陰影
-                const shadowScale = Math.max(0.3, 1 - (this.groundY - (this.y + this.height)) / 220);
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-                ctx.fillRect(
-                    Math.floor(this.x + (this.width * (1 - shadowScale)) / 2),
-                    Math.floor(this.groundY - 4),
-                    Math.floor(this.width * shadowScale),
-                    6
-                );
-
-                // 無敵衝刺氣場
-                if (this.isDinoDash) {
-                    ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
-                    ctx.fillRect(Math.floor(this.x - 6), Math.floor(this.y + 4), this.width + 14, this.height - 2);
-                } else if (this.isGirlSpeedBoost) {
-                    ctx.fillStyle = 'rgba(244, 114, 182, 0.38)';
-                    ctx.fillRect(Math.floor(this.x - 6), Math.floor(this.y - 4), this.width + 12, this.height + 8);
-                } else if (this.isAngryAura) {
-                    const pulse = Math.sin(performance.now() * 0.025) * 3;
-                    ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
-                    ctx.fillRect(Math.floor(this.x - 7 - pulse), Math.floor(this.y - 7 - pulse), Math.floor(this.width + 14 + pulse * 2), Math.floor(this.height + 14 + pulse * 2));
-                } else if (showFeverAura) {
-                    ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
-                    ctx.fillRect(Math.floor(this.x - 5), Math.floor(this.y - 5), this.width + 10, this.height + 10);
-                }
-
-                if (this.stumbleTimer > 0) {
-                    ctx.globalAlpha = 0.6;
-                }
-
-                const isGirl = this.role === 'STUDENT' && this.gender === 'GIRL';
-                const palette = this.role === 'TEACHER'
-                    ? TEACHER_PALETTE
-                    : (isGirl ? GIRL_STUDENT_PALETTE : STUDENT_PALETTE);
-                let matrix;
-                if (this.isDinoDash && this.role === 'STUDENT' && !isGirl) {
-                    matrix = this.runFrame === 0 ? STUDENT_DINO_1 : STUDENT_DINO_2;
-                    drawPixelMatrix(ctx, matrix, palette, this.x, this.y + 2 * this.pixelSize, this.pixelSize);
-                } else if (this.isSliding) {
-                    matrix = this.role === 'TEACHER'
-                        ? TEACHER_SLIDE
-                        : (isGirl ? GIRL_SLIDE : STUDENT_SLIDE);
-                    drawPixelMatrix(ctx, matrix, palette, this.x, this.y - 4 * this.pixelSize, this.pixelSize);
-                } else {
-                    if (this.role === 'TEACHER') {
-                        matrix = this.runFrame === 0 ? TEACHER_RUN_1 : TEACHER_RUN_2;
-                    } else if (isGirl) {
-                        matrix = this.runFrame === 0 ? GIRL_RUN_1 : GIRL_RUN_2;
-                    } else {
-                        matrix = this.runFrame === 0 ? STUDENT_RUN_1 : STUDENT_RUN_2;
-                    }
-                    drawPixelMatrix(ctx, matrix, palette, this.x, this.y, this.pixelSize);
-                }
-
-                ctx.restore();
-            }
-
-            getHitbox() {
-                if (this.isDinoDash) {
-                    return {
-                        x: this.x + 8,
-                        y: this.y + 14,
-                        width: this.width - 14,
-                        height: this.height - 16
-                    };
-                }
-                return {
-                    x: this.x + 10,
-                    y: this.y + 8,
-                    width: this.width - 20,
-                    height: this.height - 10
-                };
-            }
-        }
-
-        class Obstacle {
-            constructor(type, x, groundY) {
-                this.type = type;
-                this.x = x;
-                this.pixelSize = 3;
-                if (type === 'BAG') {
-                    this.matrix = PIXEL_BAG;
-                } else if (type === 'DESK') {
-                    this.matrix = PIXEL_DESK;
-                } else if (type === 'PAPERS') {
-                    this.matrix = PIXEL_PAPERS;
-                } else {
-                    this.matrix = PIXEL_PLANE;
-                }
-                this.width = this.matrix[0].length * this.pixelSize;
-                this.height = this.matrix.length * this.pixelSize;
-                this.y = type === 'PLANE' ? groundY - 40 - this.height : groundY - this.height;
-                this.passed = false;
-            }
-            update(dt, speed) {
-                const extra = this.type === 'PLANE' ? 120 : 0;
-                this.x -= (speed + extra) * dt;
-            }
-            draw(ctx) {
-                drawPixelMatrix(ctx, this.matrix, OBSTACLE_PALETTE, this.x, this.y, this.pixelSize);
-            }
-            getHitbox() {
-                return {
-                    x: this.x + 6,
-                    y: this.y + 6,
-                    width: this.width - 12,
-                    height: this.height - 10
-                };
-            }
-        }
-
-        class Collectible {
-            constructor(x, y) {
-                this.x = x;
-                this.baseY = y;
-                this.y = y;
-                this.pixelSize = 3;
-                this.matrix = PIXEL_LIGHTNING;
-                this.width = this.matrix[0].length * this.pixelSize;
-                this.height = this.matrix.length * this.pixelSize;
-                this.bobOffset = Math.random() * Math.PI * 2;
-            }
-            update(dt, speed) {
-                this.x -= speed * dt;
-                this.bobOffset += dt * 6;
-                this.y = this.baseY + Math.sin(this.bobOffset) * 4;
-            }
-            draw(ctx) {
-                drawPixelMatrix(ctx, this.matrix, OBSTACLE_PALETTE, this.x, this.y, this.pixelSize);
-            }
-            getHitbox() {
-                // 稍微放寬吃閃電的感應判定框，手感更順暢
-                return { x: this.x - 5, y: this.y - 5, width: this.width + 10, height: this.height + 10 };
-            }
-        }
 
         /**
          * ==========================================
          * 4. 頭頂 16-Bit 像素對話氣泡框
          * ==========================================
          */
-        function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
-            if (!text) return;
-            ctx.save();
-            ctx.font = '900 13px "Noto Sans TC", sans-serif';
-            const textMetrics = ctx.measureText(text);
-            const padX = 12;
-            const boxW = Math.ceil(textMetrics.width + padX * 2);
-            const boxH = 30;
-
-            let boxX = Math.floor(targetX - boxW / 2);
-            boxX = Math.max(10, Math.min(canvasWidth - boxW - 10, boxX));
-            const boxY = Math.max(46, Math.floor(targetY - boxH - 12));
-
-            ctx.fillStyle = '#090d16';
-            ctx.fillRect(boxX + 3, boxY + 3, boxW, boxH);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(boxX, boxY, boxW, boxH);
-
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-            const tailX = Math.max(boxX + 10, Math.min(boxX + boxW - 14, Math.floor(targetX - 4)));
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(tailX, boxY + boxH - 1, 8, 6);
-            ctx.fillStyle = '#111827';
-            ctx.fillRect(tailX - 2, boxY + boxH + 1, 2, 5);
-            ctx.fillRect(tailX + 8, boxY + boxH + 1, 2, 5);
-            ctx.fillRect(tailX, boxY + boxH + 5, 8, 2);
-
-            ctx.fillStyle = '#111827';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(text, boxX + boxW / 2, boxY + boxH / 2 + 1);
-            ctx.restore();
-        }
 
         /**
          * ==========================================
@@ -1269,47 +672,18 @@
         const skillNameEl = document.getElementById('skill-name');
         const skillCdOverlay = document.getElementById('skill-cd-overlay');
 
-        let gameState = 'START';
-        let selectedMode = 'TEACHER';
-        let selectedStudentGender = 'BOY';
-        let width = 800;
-        let height = 450;
-        let groundY = 360;
-
-        let player = null;
-        let npc = null;
-        let obstacles = [];
-        let collectibles = [];
-        let particles = [];
-        let dinoAfterimages = [];
-        let floatingTexts = [];
-
-        let distance = 0;
-        let bestScore = 0;
-        let playerName = '';
-        let localRecords = [];
-        let activeLbTab = 'TEACHER';
-        let latestRecordId = '';
-        let isGameOverHandled = false;
-        let catchCount = 0;
-        let catchCooldown = 0;
+        const gameSession = createGameSession();
+        const runtimeState = createRuntimeState();
+        const timerState = createTimerState();
+        const gameplayState = createGameplayState();
+        const visualState = createVisualState();
+        const appState = createAppState();
         const TEACHER_TARGET_CATCH = 29;
         const BOY_STUDENT_COUNT = 13;
-        let teacherHp = 100;
         const TEACHER_MAX_HP = 100;
-        let teacherBannerTimer = 0;
         let baseSpeed = 360;
-        let currentSpeed = 360;
-        let bgScrollX = 0;
-        let spawnTimer = 1.0;
 
-        let demoTeacher = null;
-        let demoStudent = null;
 
-        let chaseGap = 45;
-        let milestoneBannerTimer = 0;
-        let highestMilestoneReached = 0;
-        let hasShield = false;
         const STUDENT_MILESTONES = [
             { dist: 100, title: '100M 衝出一年級走廊！', bubble: '老師追不到我啦！', npcBubble: '前面那個給我站住！' },
             { dist: 200, title: '200M 突破聯絡簿結界！', bubble: '今天不用寫札記了！', npcBubble: '跑這麼快是體育保送生嗎？！' },
@@ -1319,60 +693,40 @@
             { dist: 1000, title: '1000M 傳說神話誕生！獲得【無敵防護盾】🛡️', bubble: '獲得傳說防護盾！不怕撞了！', npcBubble: '竟然連防護盾都開出來了？！' }
         ];
 
-        let caffeine = 0;
-        let isFeverMode = false;
-        let feverTimer = 0;
-        let lightningBoostTimer = 0;
 
-        let teacherRage = 0;
-        let isTeacherRaging = false;
-        let teacherRageTimer = 0;
-        let ragePreWarned = false;
 
-        let skillCooldown = 0;
         const SKILL_MAX_CD_TEACHER = 7.0;
         const SKILL_MAX_CD_STUDENT = 8.5;
-        let skillActiveTimer = 0;
-        let shockwaveX = -100;
-        let speechBubbleText = '';
-        let speechBubbleTimer = 0;
-        let npcSpeechBubbleText = '';
-        let npcSpeechBubbleTimer = 0;
 
-        let hitstopTimer = 0;
-        let screenShakeTimer = 0;
-        let screenShakeIntensity = 0;
 
-        let rotateDismissed = false;
-        let lastTime = 0;
 
         function resizeCanvas() {
             const rect = canvas.parentElement.getBoundingClientRect();
-            width = Math.max(320, Math.floor(rect.width));
-            height = Math.max(240, Math.floor(rect.height));
-            canvas.width = width;
-            canvas.height = height;
+            visualState.width = Math.max(320, Math.floor(rect.width));
+            visualState.height = Math.max(240, Math.floor(rect.height));
+            canvas.width = visualState.width;
+            canvas.height = visualState.height;
             ctx.imageSmoothingEnabled = false;
 
-            groundY = Math.floor(height - 72);
-            if (player) {
-                player.groundY = groundY;
-                if (player.jumpCount === 0) player.y = groundY - player.height;
+            visualState.groundY = Math.floor(visualState.height - 72);
+            if (runtimeState.player) {
+                runtimeState.player.groundY = visualState.groundY;
+                if (runtimeState.player.jumpCount === 0) runtimeState.player.y = visualState.groundY - runtimeState.player.height;
             }
-            if (npc) {
-                npc.groundY = groundY;
-                if (npc.jumpCount === 0) npc.y = groundY - npc.height;
+            if (runtimeState.npc) {
+                runtimeState.npc.groundY = visualState.groundY;
+                if (runtimeState.npc.jumpCount === 0) runtimeState.npc.y = visualState.groundY - runtimeState.npc.height;
             }
-            if (demoTeacher) {
-                demoTeacher.groundY = groundY;
-                demoTeacher.y = groundY - demoTeacher.height;
+            if (runtimeState.demoTeacher) {
+                runtimeState.demoTeacher.groundY = visualState.groundY;
+                runtimeState.demoTeacher.y = visualState.groundY - runtimeState.demoTeacher.height;
             }
-            if (demoStudent) {
-                demoStudent.groundY = groundY;
-                demoStudent.y = groundY - demoStudent.height;
+            if (runtimeState.demoStudent) {
+                runtimeState.demoStudent.groundY = visualState.groundY;
+                runtimeState.demoStudent.y = visualState.groundY - runtimeState.demoStudent.height;
             }
 
-            if (!rotateDismissed && height > width && gameState === 'PLAYING') {
+            if (!appState.rotateDismissed && visualState.height > visualState.width && gameSession.status === GAME_STATE.PLAYING) {
                 rotateBanner.classList.remove('hidden');
             } else {
                 rotateBanner.classList.add('hidden');
@@ -1382,7 +736,7 @@
 
         function spawnParticles(x, y, color, count = 8, speedScale = 1) {
             for (let i = 0; i < count; i++) {
-                particles.push({
+                runtimeState.particles.push({
                     x: x + (Math.random() - 0.5) * 20,
                     y: y + (Math.random() - 0.5) * 20,
                     vx: (Math.random() - 0.5) * 260 * speedScale,
@@ -1396,14 +750,14 @@
 
         function triggerCatchImpact(x, y, labelText = '逮住了！+1') {
             sfx.playCatchImpact();
-            hitstopTimer = 0.035;
-            screenShakeTimer = 0.10;
-            screenShakeIntensity = 2.5;
+            timerState.hitstopTimer = 0.035;
+            timerState.screenShakeTimer = 0.10;
+            visualState.screenShakeIntensity = 2.5;
 
             spawnParticles(x, y, '#facc15', 6, 0.8);
             spawnParticles(x, y, '#f43f5e', 4, 0.75);
 
-            floatingTexts.push({
+            runtimeState.floatingTexts.push({
                 text: labelText,
                 x: x,
                 y: y - 24,
@@ -1413,61 +767,9 @@
             });
         }
 
-        function checkAABB(a, b) {
-            return (
-                a.x < b.x + b.width &&
-                a.x + a.width > b.x &&
-                a.y < b.y + b.height &&
-                a.y + a.height > b.y
-            );
-        }
-
-        function drawBackground() {
-            ctx.fillStyle = '#181e30';
-            ctx.fillRect(0, 0, width, groundY);
-
-            ctx.fillStyle = '#0f1320';
-            ctx.fillRect(0, 0, width, 28);
-
-            const spacing = 220;
-            const offset = -(bgScrollX * 0.65) % spacing;
-
-            for (let x = offset - spacing; x < width + spacing; x += spacing) {
-                ctx.fillStyle = '#0b101d';
-                ctx.fillRect(Math.floor(x + 20), 44, 110, 96);
-                ctx.fillStyle = '#1e293b';
-                ctx.fillRect(Math.floor(x + 24), 48, 48, 88);
-                ctx.fillRect(Math.floor(x + 78), 48, 48, 88);
-
-                ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
-                ctx.fillRect(Math.floor(x + 88), 58, 18, 18);
-
-                ctx.fillStyle = '#3f2e21';
-                ctx.fillRect(Math.floor(x + 150), 54, 52, groundY - 54);
-                ctx.fillStyle = '#291d14';
-                ctx.fillRect(Math.floor(x + 156), 62, 40, 48);
-                ctx.fillStyle = '#facc15';
-                ctx.fillRect(Math.floor(x + 192), 140, 5, 5);
-            }
-
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(0, groundY - 12, width, 12);
-
-            ctx.fillStyle = '#28324a';
-            ctx.fillRect(0, groundY, width, height - groundY);
-
-            const tileW = 48;
-            const tileOffset = -(bgScrollX % tileW);
-            ctx.fillStyle = '#1d2538';
-            for (let tx = tileOffset - tileW; tx < width + tileW; tx += tileW) {
-                ctx.fillRect(Math.floor(tx), groundY, 3, height - groundY);
-            }
-            ctx.fillStyle = '#3b486b';
-            ctx.fillRect(0, groundY, width, 4);
-        }
 
         function selectMode(mode) {
-            selectedMode = mode;
+            gameSession.mode = mode;
             const btnTeacher = document.getElementById('select-mode-teacher');
             const btnStudent = document.getElementById('select-mode-student');
             const genderPicker = document.getElementById('student-gender-picker');
@@ -1483,7 +785,7 @@
         }
 
         function selectStudentGender(gender) {
-            selectedStudentGender = gender;
+            gameSession.studentGender = gender;
             const btnBoy = document.getElementById('pick-boy-btn');
             const btnGirl = document.getElementById('pick-girl-btn');
             if (gender === 'BOY') {
@@ -1493,8 +795,8 @@
                 btnGirl.classList.add('selected');
                 btnBoy.classList.remove('selected');
             }
-            if (demoStudent) {
-                demoStudent.gender = gender;
+            if (runtimeState.demoStudent) {
+                runtimeState.demoStudent.gender = gender;
             }
         }
 
@@ -1503,30 +805,30 @@
         }
 
         function activateSkill() {
-            if (gameState !== 'PLAYING' || skillCooldown > 0) return;
+            if (gameSession.status !== GAME_STATE.PLAYING || timerState.skillCooldown > 0) return;
 
-            skillCooldown = selectedMode === 'TEACHER' ? SKILL_MAX_CD_TEACHER : SKILL_MAX_CD_STUDENT;
-            skillActiveTimer = selectedMode === 'TEACHER' ? 2.6 : (selectedStudentGender === 'GIRL' ? 2.1 : 1.65);
-            speechBubbleTimer = 3.0;
+            timerState.skillCooldown = gameSession.mode === 'TEACHER' ? SKILL_MAX_CD_TEACHER : SKILL_MAX_CD_STUDENT;
+            timerState.skillActiveTimer = gameSession.mode === 'TEACHER' ? 2.6 : (gameSession.studentGender === 'GIRL' ? 2.1 : 1.65);
+            timerState.speechBubbleTimer = 3.0;
             sfx.playSkill();
 
-            if (selectedMode === 'TEACHER') {
-                speechBubbleText = "回來寫札記！";
-                shockwaveX = player.x + player.width;
-                chaseGap = Math.max(4, chaseGap - 24);
-                spawnParticles(player.x + player.width, player.y + 20, '#f472b6', 10);
-            } else if (selectedStudentGender === 'GIRL') {
-                speechBubbleText = "好刺激喔！全速衝刺！";
-                player.isGirlSpeedBoost = true;
-                chaseGap = Math.min(100, chaseGap + 14);
-                spawnParticles(player.x + 16, player.y + 24, '#f472b6', 12);
-                spawnParticles(player.x + 16, player.y + 24, '#facc15', 8);
+            if (gameSession.mode === 'TEACHER') {
+                visualState.speechBubbleText = "回來寫札記！";
+                visualState.shockwaveX = runtimeState.player.x + runtimeState.player.width;
+                gameplayState.chaseGap = Math.max(4, gameplayState.chaseGap - 24);
+                spawnParticles(runtimeState.player.x + runtimeState.player.width, runtimeState.player.y + 20, '#f472b6', 10);
+            } else if (gameSession.studentGender === 'GIRL') {
+                visualState.speechBubbleText = "好刺激喔！全速衝刺！";
+                runtimeState.player.isGirlSpeedBoost = true;
+                gameplayState.chaseGap = Math.min(100, gameplayState.chaseGap + 14);
+                spawnParticles(runtimeState.player.x + 16, runtimeState.player.y + 24, '#f472b6', 12);
+                spawnParticles(runtimeState.player.x + 16, runtimeState.player.y + 24, '#facc15', 8);
             } else {
-                speechBubbleText = "吼喔喔！暴龍俯衝！";
-                if (player.isSliding) player.stopSlide();
-                player.isDinoDash = true;
-                chaseGap = Math.min(100, chaseGap + 11);
-                spawnParticles(player.x + 16, player.y + 24, '#4ade80', 10);
+                visualState.speechBubbleText = "吼喔喔！暴龍俯衝！";
+                if (runtimeState.player.isSliding) runtimeState.player.stopSlide();
+                runtimeState.player.isDinoDash = true;
+                gameplayState.chaseGap = Math.min(100, gameplayState.chaseGap + 11);
+                spawnParticles(runtimeState.player.x + 16, runtimeState.player.y + 24, '#4ade80', 10);
             }
         }
 
@@ -1534,71 +836,72 @@
             sfx.init();
             const nameInputEl = document.getElementById('player-name-input');
             const rawName = nameInputEl ? nameInputEl.value.trim() : '';
-            playerName = rawName || (selectedMode === 'TEACHER' ? '熱血曾老師' : (selectedStudentGender === 'GIRL' ? '疾風女同學' : '暴龍男同學'));
+            appState.playerName = rawName || (gameSession.mode === 'TEACHER' ? '熱血曾老師' : (gameSession.studentGender === 'GIRL' ? '疾風女同學' : '暴龍男同學'));
             if (nameInputEl && !rawName) {
-                nameInputEl.value = playerName;
+                nameInputEl.value = appState.playerName;
             }
 
-            gameState = 'PLAYING';
-            isGameOverHandled = false;
+            gameSession.status = GAME_STATE.PLAYING;
+            gameplayState.isGameOverHandled = false;
             resizeCanvas();
 
-            distance = 0;
-            catchCount = 0;
-            catchCooldown = 0;
-            teacherHp = TEACHER_MAX_HP;
-            teacherBannerTimer = 0;
-            chaseGap = selectedMode === 'TEACHER' ? 42 : 34;
-            milestoneBannerTimer = 0;
-            highestMilestoneReached = 0;
-            hasShield = false;
-            caffeine = 0;
-            isFeverMode = false;
-            feverTimer = 0;
-            lightningBoostTimer = 0;
-            teacherRage = 0;
-            isTeacherRaging = false;
-            teacherRageTimer = 0;
-            ragePreWarned = false;
-            skillCooldown = 0;
-            skillActiveTimer = 0;
-            shockwaveX = -100;
-            speechBubbleText = '';
-            speechBubbleTimer = 0;
-            npcSpeechBubbleText = '';
-            npcSpeechBubbleTimer = 0;
+            gameplayState.distance = 0;
+            gameplayState.catchCount = 0;
+            timerState.catchCooldown = 0;
+            gameplayState.teacherHp = TEACHER_MAX_HP;
+            timerState.teacherBannerTimer = 0;
+            gameplayState.chaseGap = gameSession.mode === 'TEACHER' ? 42 : 34;
+            timerState.milestoneBannerTimer = 0;
+            gameplayState.highestMilestoneReached = 0;
+            gameplayState.hasShield = false;
+            gameplayState.caffeine = 0;
+            gameplayState.isFeverMode = false;
+            timerState.feverTimer = 0;
+            timerState.lightningBoostTimer = 0;
+            gameplayState.teacherRage = 0;
+            gameplayState.isTeacherRaging = false;
+            timerState.teacherRageTimer = 0;
+            gameplayState.ragePreWarned = false;
+            timerState.skillCooldown = 0;
+            timerState.skillActiveTimer = 0;
+            visualState.shockwaveX = -100;
+            visualState.speechBubbleText = '';
+            timerState.speechBubbleTimer = 0;
+            visualState.npcSpeechBubbleText = '';
+            timerState.npcSpeechBubbleTimer = 0;
 
-            hitstopTimer = 0;
-            screenShakeTimer = 0;
+            timerState.hitstopTimer = 0;
+            timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
 
-            obstacles = [];
-            collectibles = [];
-            particles = [];
-            dinoAfterimages = [];
-            floatingTexts = [];
-            spawnTimer = 0.9;
+            runtimeState.obstacles = [];
+            runtimeState.collectibles = [];
+            runtimeState.particles = [];
+            runtimeState.dinoAfterimages = [];
+            runtimeState.floatingTexts = [];
+            timerState.spawnTimer = 0.9;
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 const initialGender = getCurrentTargetStudentGender(0);
-                player = new RunnerEntity('TEACHER', groundY, Math.min(130, width * 0.16));
-                npc = new RunnerEntity('STUDENT', groundY, player.x + 180, initialGender);
+                runtimeState.player = new RunnerEntity('TEACHER', visualState.groundY, Math.min(130, visualState.width * 0.16));
+                runtimeState.npc = new RunnerEntity('STUDENT', visualState.groundY, runtimeState.player.x + 180, initialGender);
                 hudModeBadge.textContent = '逮住學生';
                 hudStudentLabel.textContent = initialGender === 'BOY' ? '男學生 #1' : '女學生 #1';
                 teacherHpBox.classList.remove('hidden');
                 teacherHpBar.style.width = '100%';
                 skillIconEl.textContent = '📢';
                 skillNameEl.textContent = '過來！';
-                speechBubbleText = '回來寫札記！';
-                speechBubbleTimer = 2.6;
-                npcSpeechBubbleText = initialGender === 'BOY' ? '我不想寫札記！' : '好刺激喔！';
-                npcSpeechBubbleTimer = 2.8;
+                visualState.speechBubbleText = '回來寫札記！';
+                timerState.speechBubbleTimer = 2.6;
+                visualState.npcSpeechBubbleText = initialGender === 'BOY' ? '我不想寫札記！' : '好刺激喔！';
+                timerState.npcSpeechBubbleTimer = 2.8;
             } else {
-                player = new RunnerEntity('STUDENT', groundY, Math.min(240, width * 0.30), selectedStudentGender);
-                npc = new RunnerEntity('TEACHER', groundY, player.x - 120);
+                runtimeState.player = new RunnerEntity('STUDENT', visualState.groundY, Math.min(240, visualState.width * 0.30), gameSession.studentGender);
+                runtimeState.npc = new RunnerEntity('TEACHER', visualState.groundY, runtimeState.player.x - 120);
                 hudModeBadge.textContent = '無盡逃離';
-                hudStudentLabel.textContent = selectedStudentGender === 'BOY' ? '男同學' : '女同學';
+                hudStudentLabel.textContent = gameSession.studentGender === 'BOY' ? '男同學' : '女同學';
                 teacherHpBox.classList.add('hidden');
-                if (selectedStudentGender === 'GIRL') {
+                if (gameSession.studentGender === 'GIRL') {
                     skillIconEl.textContent = '⚡';
                     skillNameEl.textContent = '加速';
                 } else {
@@ -1617,7 +920,7 @@
             touchControls.classList.remove('hidden');
             skillCdOverlay.classList.add('hidden');
 
-            lastTime = performance.now();
+            appState.lastTime = performance.now();
         }
 
         function getMergedSortedRecords(mode) {
@@ -1629,7 +932,7 @@
                 recordMap.set(key, cr);
             }
 
-            for (const lr of localRecords) {
+            for (const lr of appState.localRecords) {
                 const key = lr.clientRecordId || `${lr.name}_${lr.createdAt}`;
                 if (!recordMap.has(key)) {
                     recordMap.set(key, lr);
@@ -1663,7 +966,7 @@
             const listEl = document.getElementById('leaderboard-list');
             if (!listEl) return;
 
-            const records = getMergedSortedRecords(activeLbTab);
+            const records = getMergedSortedRecords(appState.activeLbTab);
             if (records.length === 0) {
                 listEl.innerHTML = `<div class="text-center text-slate-400 text-xs py-10 font-bold">目前還沒有人留下紀錄，快來搶下第 1 名！</div>`;
                 return;
@@ -1684,7 +987,7 @@
                     rowBg = 'bg-orange-950/50 border-orange-500/60';
                 }
 
-                const isCurrentRun = latestRecordId && rec.clientRecordId === latestRecordId;
+                const isCurrentRun = appState.latestRecordId && rec.clientRecordId === appState.latestRecordId;
                 if (isCurrentRun) {
                     rowBg += ' ring-2 ring-emerald-400';
                 }
@@ -1730,10 +1033,10 @@
         }
 
         function openLeaderboard(defaultTab) {
-            activeLbTab = defaultTab || selectedMode;
+            appState.activeLbTab = defaultTab || gameSession.mode;
             const tabT = document.getElementById('lb-tab-teacher');
             const tabS = document.getElementById('lb-tab-student');
-            if (activeLbTab === 'TEACHER') {
+            if (appState.activeLbTab === 'TEACHER') {
                 tabT.classList.add('selected');
                 tabS.classList.remove('selected');
             } else {
@@ -1748,33 +1051,35 @@
         }
 
         async function endGame(isVictory, reasonText) {
-            if (isGameOverHandled || gameState !== 'PLAYING') return;
-            isGameOverHandled = true;
-            gameState = 'GAMEOVER';
+            if (gameplayState.isGameOverHandled || gameSession.status !== GAME_STATE.PLAYING) return;
+            gameplayState.isGameOverHandled = true;
+            gameSession.status = GAME_STATE.GAMEOVER;
 
-            const finalMeters = Math.floor(distance);
-            if (finalMeters > bestScore) {
-                bestScore = finalMeters;
+            // 遊戲結束時清除殘留的畫面震動
+            timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
+
+            const finalMeters = Math.floor(gameplayState.distance);
+            if (finalMeters > appState.bestScore) {
+                appState.bestScore = finalMeters;
             }
             const menuBestEl = document.getElementById('menu-best-score');
-            if (menuBestEl) menuBestEl.textContent = bestScore;
+            if (menuBestEl) menuBestEl.textContent = appState.bestScore;
 
-            const progressVal = selectedMode === 'TEACHER'
-                ? catchCount
-                : highestMilestoneReached;
+            const progressVal = gameSession.mode === 'TEACHER' ? gameplayState.catchCount : gameplayState.highestMilestoneReached;
 
-            latestRecordId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            appState.latestRecordId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
             const newRecord = {
-                clientRecordId: latestRecordId,
-                name: playerName || '無名玩家',
-                mode: selectedMode,
-                gender: selectedStudentGender,
+                clientRecordId: appState.latestRecordId,
+                name: appState.playerName || '無名玩家',
+                mode: gameSession.mode,
+                gender: gameSession.studentGender,
                 isVictory: Boolean(isVictory),
                 progress: progressVal,
                 distance: finalMeters,
                 createdAt: Date.now()
             };
-            localRecords.push(newRecord);
+            appState.localRecords.push(newRecord);
 
             const cardEl = document.getElementById('gameover-card');
             const badgeEl = document.getElementById('gameover-badge');
@@ -1785,11 +1090,11 @@
             const thirdLabelEl = document.getElementById('stat-third-label');
             const catchCountEl = document.getElementById('catch-count');
 
-            const isHighRecordStudent = (selectedMode === 'STUDENT' && finalMeters >= 350);
+            const isHighRecordStudent = (gameSession.mode === 'STUDENT' && finalMeters >= 350);
 
             if (isVictory || isHighRecordStudent) {
                 cardEl.className = 'w-full max-w-md bg-gradient-to-b from-[#172826] to-[#121929] border-4 border-emerald-400 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto';
-                badgeEl.textContent = selectedMode === 'TEACHER' ? 'PERFECT CATCH ・ 全班留下' : 'LEGEND RUNNER ・ 傳說紀錄';
+                badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'PERFECT CATCH ・ 全班留下' : 'LEGEND RUNNER ・ 傳說紀錄';
                 badgeEl.className = 'px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-emerald-400 text-zinc-950';
                 emblemEl.innerHTML = `
                     <svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges" class="mx-auto">
@@ -1809,7 +1114,7 @@
                 sfx.playVictory();
             } else {
                 cardEl.className = 'w-full max-w-md bg-gradient-to-b from-[#2b1724] to-[#141726] border-4 border-rose-500 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto';
-                badgeEl.textContent = selectedMode === 'TEACHER' ? 'ESCAPED ・ 同學溜走了' : 'CAUGHT ・ 挑戰結束';
+                badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'ESCAPED ・ 同學溜走了' : 'CAUGHT ・ 挑戰結束';
                 badgeEl.className = 'px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-rose-500 text-white';
                 emblemEl.innerHTML = `
                     <svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges" class="mx-auto">
@@ -1826,7 +1131,7 @@
                 reasonEl.className = 'text-rose-200 text-xs sm:text-sm font-black mb-3 px-2';
 
                 let rankText = 'RANK C';
-                if (selectedMode === 'TEACHER' && catchCount >= 20) rankText = 'RANK A (差一點!)';
+                if (gameSession.mode === 'TEACHER' && gameplayState.catchCount >= 20) rankText = 'RANK A (差一點!)';
                 else if (finalMeters >= 200) rankText = 'RANK A';
                 else if (finalMeters >= 100) rankText = 'RANK B';
                 rankEl.textContent = rankText;
@@ -1834,23 +1139,23 @@
                 sfx.playCrash();
             }
 
-            if (selectedMode === 'TEACHER') {
+            if (gameSession.mode === 'TEACHER') {
                 thirdLabelEl.textContent = '捕獲同學';
-                catchCountEl.textContent = `${catchCount}/29`;
+                catchCountEl.textContent = `${gameplayState.catchCount}/29`;
             } else {
                 thirdLabelEl.textContent = '最高里程碑';
-                catchCountEl.textContent = highestMilestoneReached > 0 ? `${highestMilestoneReached}M` : '無';
+                catchCountEl.textContent = gameplayState.highestMilestoneReached > 0 ? `${gameplayState.highestMilestoneReached}M` : '無';
             }
 
             reasonEl.textContent = reasonText;
             document.getElementById('final-score').textContent = finalMeters;
-            document.getElementById('best-score').textContent = bestScore;
+            document.getElementById('best-score').textContent = appState.bestScore;
             document.getElementById('gameover-player-name').textContent = newRecord.name;
 
             const rankPosEl = document.getElementById('gameover-rank-pos');
             const updateMyRankDisplay = () => {
-                const sorted = getMergedSortedRecords(selectedMode);
-                const myIdx = sorted.findIndex(r => r.clientRecordId === latestRecordId);
+                const sorted = getMergedSortedRecords(gameSession.mode);
+                const myIdx = sorted.findIndex(r => r.clientRecordId === appState.latestRecordId);
                 if (myIdx !== -1) {
                     rankPosEl.textContent = `目前排名：第 ${myIdx + 1} 名 / 共 ${sorted.length} 筆`;
                 }
@@ -1870,293 +1175,293 @@
         }
 
         function update(dt) {
-            if (gameState === 'START' || gameState === 'GAMEOVER') {
-                bgScrollX += 180 * dt;
-                if (demoTeacher && demoStudent) {
-                    demoTeacher.update(dt);
-                    demoStudent.update(dt);
-                    const centerBase = width * 0.35;
+            if (gameSession.status === GAME_STATE.START || gameSession.status === GAME_STATE.GAMEOVER) {
+                visualState.bgScrollX += 180 * dt;
+                if (runtimeState.demoTeacher && runtimeState.demoStudent) {
+                    runtimeState.demoTeacher.update(dt);
+                    runtimeState.demoStudent.update(dt);
+                    const centerBase = visualState.width * 0.35;
                     const wave = Math.sin(performance.now() * 0.0022) * 26;
-                    demoTeacher.x = centerBase + wave;
-                    demoStudent.x = centerBase + 135 - wave * 0.5;
+                    runtimeState.demoTeacher.x = centerBase + wave;
+                    runtimeState.demoStudent.x = centerBase + 135 - wave * 0.5;
                 }
                 return;
             }
 
-            if (gameState !== 'PLAYING') return;
+            if (gameSession.status !== GAME_STATE.PLAYING) return;
 
-            if (screenShakeTimer > 0) {
-                screenShakeTimer = Math.max(0, screenShakeTimer - dt);
+            if (timerState.screenShakeTimer > 0) {
+                timerState.screenShakeTimer = Math.max(0, timerState.screenShakeTimer - dt);
             }
 
-            if (hitstopTimer > 0) {
-                hitstopTimer -= dt;
+            if (timerState.hitstopTimer > 0) {
+                timerState.hitstopTimer -= dt;
                 return;
             }
 
-            const modeSpeedBonus = selectedMode === 'STUDENT' ? 85 : 0;
-            const targetBase = baseSpeed + modeSpeedBonus + Math.min(340, distance * 0.32);
-            const isDinoBoosting = (selectedMode === 'STUDENT' && player.isDinoDash);
-            const isGirlBoosting = (selectedMode === 'STUDENT' && player.isGirlSpeedBoost);
+            const modeSpeedBonus = gameSession.mode === 'STUDENT' ? 85 : 0;
+            const targetBase = baseSpeed + modeSpeedBonus + Math.min(340, gameplayState.distance * 0.32);
+            const isDinoBoosting = (gameSession.mode === 'STUDENT' && runtimeState.player.isDinoDash);
+            const isGirlBoosting = (gameSession.mode === 'STUDENT' && runtimeState.player.isGirlSpeedBoost);
             const isSkillBoosting = isDinoBoosting || isGirlBoosting;
 
             // 瑪利歐賽車式速度曲線：閃電噴射加速 / 撞障礙物踉蹌減速
             let speedMultiplier = 1.0;
-            if (lightningBoostTimer > 0) {
-                lightningBoostTimer = Math.max(0, lightningBoostTimer - dt);
+            if (timerState.lightningBoostTimer > 0) {
+                timerState.lightningBoostTimer = Math.max(0, timerState.lightningBoostTimer - dt);
                 speedMultiplier *= 1.38;
             }
-            if (player.stumbleTimer > 0) {
+            if (runtimeState.player.stumbleTimer > 0) {
                 speedMultiplier *= 0.55;
             }
 
-            const rawSpeed = isGirlBoosting ? targetBase * 1.65 : (isDinoBoosting ? targetBase * 1.52 : (isFeverMode ? targetBase * 1.4 : targetBase));
-            currentSpeed = rawSpeed * speedMultiplier;
-            distance += (currentSpeed * dt) / 28;
-            bgScrollX += currentSpeed * dt;
+            const rawSpeed = isGirlBoosting ? targetBase * 1.65 : (isDinoBoosting ? targetBase * 1.52 : (gameplayState.isFeverMode ? targetBase * 1.4 : targetBase));
+            gameplayState.currentSpeed = rawSpeed * speedMultiplier;
+            gameplayState.distance += (gameplayState.currentSpeed * dt) / 28;
+            visualState.bgScrollX += gameplayState.currentSpeed * dt;
 
-            if (isFeverMode) {
-                feverTimer -= dt;
-                caffeine = Math.max(0, (feverTimer / 5.0) * 100);
-                if (feverTimer <= 0) {
-                    isFeverMode = false;
-                    caffeine = 0;
+            if (gameplayState.isFeverMode) {
+                timerState.feverTimer -= dt;
+                gameplayState.caffeine = Math.max(0, (timerState.feverTimer / 5.0) * 100);
+                if (timerState.feverTimer <= 0) {
+                    gameplayState.isFeverMode = false;
+                    gameplayState.caffeine = 0;
                 }
             }
 
-            if (skillCooldown > 0) {
-                skillCooldown = Math.max(0, skillCooldown - dt);
+            if (timerState.skillCooldown > 0) {
+                timerState.skillCooldown = Math.max(0, timerState.skillCooldown - dt);
                 skillCdOverlay.classList.remove('hidden');
-                skillCdOverlay.textContent = skillCooldown.toFixed(1);
+                skillCdOverlay.textContent = timerState.skillCooldown.toFixed(1);
             } else {
                 skillCdOverlay.classList.add('hidden');
             }
 
-            if (skillActiveTimer > 0) {
-                skillActiveTimer -= dt;
-                if (selectedMode === 'TEACHER') {
-                    shockwaveX += 640 * dt;
-                } else if (selectedMode === 'STUDENT') {
+            if (timerState.skillActiveTimer > 0) {
+                timerState.skillActiveTimer -= dt;
+                if (gameSession.mode === 'TEACHER') {
+                    visualState.shockwaveX += 640 * dt;
+                } else if (gameSession.mode === 'STUDENT') {
                     if (Math.random() < 0.7) {
-                        dinoAfterimages.push({
-                            x: player.x,
-                            y: player.isDinoDash ? player.y + 6 : player.y,
-                            frame: player.runFrame,
-                            isGirl: selectedStudentGender === 'GIRL',
-                            isSliding: player.isSliding,
+                        runtimeState.dinoAfterimages.push({
+                            x: runtimeState.player.x,
+                            y: runtimeState.player.isDinoDash ? runtimeState.player.y + 6 : runtimeState.player.y,
+                            frame: runtimeState.player.runFrame,
+                            isGirl: gameSession.studentGender === 'GIRL',
+                            isSliding: runtimeState.player.isSliding,
                             life: 0.24
                         });
                     }
                 }
-                if (skillActiveTimer <= 0) {
-                    if (selectedMode === 'STUDENT') {
-                        player.isDinoDash = false;
-                        player.isGirlSpeedBoost = false;
+                if (timerState.skillActiveTimer <= 0) {
+                    if (gameSession.mode === 'STUDENT') {
+                        runtimeState.player.isDinoDash = false;
+                        runtimeState.player.isGirlSpeedBoost = false;
                     }
                 }
             }
 
-            if (speechBubbleTimer > 0) {
-                speechBubbleTimer -= dt;
-                if (speechBubbleTimer <= 0) speechBubbleText = '';
+            if (timerState.speechBubbleTimer > 0) {
+                timerState.speechBubbleTimer -= dt;
+                if (timerState.speechBubbleTimer <= 0) visualState.speechBubbleText = '';
             }
 
-            if (npcSpeechBubbleTimer > 0) {
-                npcSpeechBubbleTimer -= dt;
-                if (npcSpeechBubbleTimer <= 0) npcSpeechBubbleText = '';
+            if (timerState.npcSpeechBubbleTimer > 0) {
+                timerState.npcSpeechBubbleTimer -= dt;
+                if (timerState.npcSpeechBubbleTimer <= 0) visualState.npcSpeechBubbleText = '';
             }
 
-            if (teacherBannerTimer > 0) {
-                teacherBannerTimer -= dt;
-                if (teacherBannerTimer <= 0) {
+            if (timerState.teacherBannerTimer > 0) {
+                timerState.teacherBannerTimer -= dt;
+                if (timerState.teacherBannerTimer <= 0) {
                     teacherCatchBanner.classList.add('hidden');
                 }
             }
 
-            if (milestoneBannerTimer > 0) {
-                milestoneBannerTimer -= dt;
-                if (milestoneBannerTimer <= 0) {
+            if (timerState.milestoneBannerTimer > 0) {
+                timerState.milestoneBannerTimer -= dt;
+                if (timerState.milestoneBannerTimer <= 0) {
                     escapeBanner.classList.add('hidden');
                 }
             }
 
-            player.update(dt);
-            npc.update(dt);
+            runtimeState.player.update(dt);
+            runtimeState.npc.update(dt);
 
-            if (selectedMode === 'TEACHER') {
-                if (catchCooldown > 0) {
-                    catchCooldown = Math.max(0, catchCooldown - dt);
+            if (gameSession.mode === 'TEACHER') {
+                if (timerState.catchCooldown > 0) {
+                    timerState.catchCooldown = Math.max(0, timerState.catchCooldown - dt);
                 }
 
                 // 班導視角：學生維持定速逃跑，班導靠閃電加速/技能衝刺追上，撞障礙減速會被拉開
                 const studentCruiseSpeed = targetBase * 1.035;
-                const relativeDiff = (studentCruiseSpeed - currentSpeed) / 22;
-                chaseGap = Math.max(0, Math.min(125, chaseGap + relativeDiff * dt));
+                const relativeDiff = (studentCruiseSpeed - gameplayState.currentSpeed) / 22;
+                gameplayState.chaseGap = Math.max(0, Math.min(125, gameplayState.chaseGap + relativeDiff * dt));
 
-                const maxScreenGap = Math.max(120, width - player.x - npc.width - 16);
-                const visualGap = chaseGap <= 4
+                const maxScreenGap = Math.max(120, visualState.width - runtimeState.player.x - runtimeState.npc.width - 16);
+                const visualGap = gameplayState.chaseGap <= 4
                     ? 12
-                    : (chaseGap <= 100
-                        ? 36 + (chaseGap / 100) * (maxScreenGap - 36)
-                        : maxScreenGap + ((chaseGap - 100) / 20) * (npc.width + 60));
-                npc.x = player.x + visualGap;
+                    : (gameplayState.chaseGap <= 100
+                        ? 36 + (gameplayState.chaseGap / 100) * (maxScreenGap - 36)
+                        : maxScreenGap + ((gameplayState.chaseGap - 100) / 20) * (runtimeState.npc.width + 60));
+                runtimeState.npc.x = runtimeState.player.x + visualGap;
 
-                for (const obs of obstacles) {
-                    if (obs.x > npc.x && obs.x - npc.x < 120 && npc.jumpCount === 0) {
-                        npc.jump();
+                for (const obs of runtimeState.obstacles) {
+                    if (obs.x > runtimeState.npc.x && obs.x - runtimeState.npc.x < 120 && runtimeState.npc.jumpCount === 0) {
+                        runtimeState.npc.jump();
                     }
                 }
 
-                if (catchCooldown <= 0 && (chaseGap <= 4 || checkAABB(player.getHitbox(), npc.getHitbox()))) {
-                    const verticalDiff = Math.abs((player.y + player.height) - (npc.y + npc.height));
-                    if (checkAABB(player.getHitbox(), npc.getHitbox()) || verticalDiff <= 28) {
-                        catchCount++;
-                        catchCooldown = 0.45;
-                        const impactX = (player.x + npc.x + npc.width) / 2;
-                        const impactY = Math.min(player.y, npc.y) + 16;
+                if (timerState.catchCooldown <= 0 && (gameplayState.chaseGap <= 4 || checkAABB(runtimeState.player.getHitbox(), runtimeState.npc.getHitbox()))) {
+                    const verticalDiff = Math.abs((runtimeState.player.y + runtimeState.player.height) - (runtimeState.npc.y + runtimeState.npc.height));
+                    if (checkAABB(runtimeState.player.getHitbox(), runtimeState.npc.getHitbox()) || verticalDiff <= 28) {
+                        gameplayState.catchCount++;
+                        timerState.catchCooldown = 0.45;
+                        const impactX = (runtimeState.player.x + runtimeState.npc.x + runtimeState.npc.width) / 2;
+                        const impactY = Math.min(runtimeState.player.y, runtimeState.npc.y) + 16;
 
-                        triggerCatchImpact(impactX, impactY, `逮住了！(${catchCount}/${TEACHER_TARGET_CATCH})`);
+                        triggerCatchImpact(impactX, impactY, `逮住了！(${gameplayState.catchCount}/${TEACHER_TARGET_CATCH})`);
 
-                        if (catchCount >= TEACHER_TARGET_CATCH) {
+                        if (gameplayState.catchCount >= TEACHER_TARGET_CATCH) {
                             setTimeout(() => {
-                                if (gameState === 'PLAYING') {
-                                    endGame(true, `僅跑 ${Math.floor(distance)}M 就逮住全部 ${TEACHER_TARGET_CATCH} 位同學！【全班留下結局】！`);
+                                if (gameSession.status === GAME_STATE.PLAYING) {
+                                    endGame(true, `僅跑 ${Math.floor(gameplayState.distance)}M 就逮住全部 ${TEACHER_TARGET_CATCH} 位同學！【全班留下結局】！`);
                                 }
                             }, 240);
                             return;
                         }
 
-                        const nextGender = getCurrentTargetStudentGender(catchCount);
-                        npc.gender = nextGender;
-                        const nextNum = catchCount + 1;
+                        const nextGender = getCurrentTargetStudentGender(gameplayState.catchCount);
+                        runtimeState.npc.gender = nextGender;
+                        const nextNum = gameplayState.catchCount + 1;
                         hudStudentLabel.textContent = nextGender === 'BOY' ? `男學生 #${nextNum}` : `女學生 #${nextNum}`;
 
-                        const remain = TEACHER_TARGET_CATCH - catchCount;
-                        speechBubbleText = `回來寫札記！還剩 ${remain} 位！`;
-                        speechBubbleTimer = 2.6;
-                        npcSpeechBubbleText = nextGender === 'BOY' ? '我不想寫札記！' : '好刺激喔！';
-                        npcSpeechBubbleTimer = 2.8;
+                        const remain = TEACHER_TARGET_CATCH - gameplayState.catchCount;
+                        visualState.speechBubbleText = `回來寫札記！還剩 ${remain} 位！`;
+                        timerState.speechBubbleTimer = 2.6;
+                        visualState.npcSpeechBubbleText = nextGender === 'BOY' ? '我不想寫札記！' : '好刺激喔！';
+                        timerState.npcSpeechBubbleTimer = 2.8;
                         teacherRemainText.textContent = remain;
                         teacherCatchBanner.classList.remove('hidden');
-                        teacherBannerTimer = 2.8;
+                        timerState.teacherBannerTimer = 2.8;
 
-                        chaseGap = 54;
-                        npc.x = player.x + 36 + (chaseGap / 100) * (maxScreenGap - 36);
+                        gameplayState.chaseGap = 54;
+                        runtimeState.npc.x = runtimeState.player.x + 36 + (gameplayState.chaseGap / 100) * (maxScreenGap - 36);
                     }
-                } else if (npc.x > width) {
-                    endGame(false, `同學跑出螢幕外溜走了！共逮住 ${catchCount}/${TEACHER_TARGET_CATCH} 位。`);
+                } else if (runtimeState.npc.x > visualState.width) {
+                    endGame(false, `同學跑出螢幕外溜走了！共逮住 ${gameplayState.catchCount}/${TEACHER_TARGET_CATCH} 位。`);
                     return;
                 }
             } else {
                 // 學生視角：曾老師怒氣值隨時間穩定上升與爆發預警機制
-                if (!isTeacherRaging) {
-                    teacherRage = Math.min(100, teacherRage + dt * 14.5);
-                    if (teacherRage >= 80 && teacherRage < 100) {
-                        teacherRageText.textContent = `⚠️ 警告！曾老師怒氣值 ${Math.floor(teacherRage)}% 即將爆表！`;
-                        if (!ragePreWarned) {
-                            ragePreWarned = true;
+                if (!gameplayState.isTeacherRaging) {
+                    gameplayState.teacherRage = Math.min(100, gameplayState.teacherRage + dt * 14.5);
+                    if (gameplayState.teacherRage >= 80 && gameplayState.teacherRage < 100) {
+                        teacherRageText.textContent = `⚠️ 警告！曾老師怒氣值 ${Math.floor(gameplayState.teacherRage)}% 即將爆表！`;
+                        if (!gameplayState.ragePreWarned) {
+                            gameplayState.ragePreWarned = true;
                             teacherRageBanner.className = 'absolute top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-500/95 text-zinc-950 px-4 py-1.5 pixel-box border-2 border-rose-600 font-black text-xs sm:text-sm tracking-wide whitespace-nowrap animate-bounce';
                             teacherRageBanner.classList.remove('hidden');
-                            npcSpeechBubbleText = '氣死我了...你們給我等著！';
-                            npcSpeechBubbleTimer = 2.0;
+                            visualState.npcSpeechBubbleText = '氣死我了...你們給我等著！';
+                            timerState.npcSpeechBubbleTimer = 2.0;
                             sfx.playTone(330, 520, 0.14, 'sawtooth', 0.08);
                         }
                     }
-                    if (teacherRage >= 100) {
-                        isTeacherRaging = true;
-                        teacherRageTimer = 4.5;
-                        ragePreWarned = false;
-                        npc.isAngryAura = true;
+                    if (gameplayState.teacherRage >= 100) {
+                        gameplayState.isTeacherRaging = true;
+                        timerState.teacherRageTimer = 4.5;
+                        gameplayState.ragePreWarned = false;
+                        runtimeState.npc.isAngryAura = true;
                         sfx.playRageWarning();
-                        screenShakeTimer = 0.18;
-                        screenShakeIntensity = 3.0;
+                        timerState.screenShakeTimer = 0.18;
+                        visualState.screenShakeIntensity = 3.0;
                         teacherRageText.textContent = '🔥 曾老師怒氣爆發！狂暴衝刺追擊中！';
                         teacherRageBanner.className = 'absolute top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-rose-600/95 text-white px-4 py-1.5 pixel-box border-2 border-amber-300 font-black text-xs sm:text-sm tracking-wide whitespace-nowrap animate-pulse';
                         teacherRageBanner.classList.remove('hidden');
-                        npcSpeechBubbleText = '🔥 誰都別想跑！全速追擊！';
-                        npcSpeechBubbleTimer = 3.2;
-                        spawnParticles(Math.max(24, npc.x + 24), npc.y + 20, '#ef4444', 14, 1.2);
+                        visualState.npcSpeechBubbleText = '🔥 誰都別想跑！全速追擊！';
+                        timerState.npcSpeechBubbleTimer = 3.2;
+                        spawnParticles(Math.max(24, runtimeState.npc.x + 24), runtimeState.npc.y + 20, '#ef4444', 14, 1.2);
                     }
                 } else {
-                    teacherRageTimer -= dt;
-                    teacherRage = Math.max(0, (teacherRageTimer / 4.5) * 100);
-                    if (teacherRageTimer <= 0) {
-                        isTeacherRaging = false;
-                        teacherRage = 0;
-                        npc.isAngryAura = false;
+                    timerState.teacherRageTimer -= dt;
+                    gameplayState.teacherRage = Math.max(0, (timerState.teacherRageTimer / 4.5) * 100);
+                    if (timerState.teacherRageTimer <= 0) {
+                        gameplayState.isTeacherRaging = false;
+                        gameplayState.teacherRage = 0;
+                        runtimeState.npc.isAngryAura = false;
                         teacherRageBanner.classList.add('hidden');
                     }
                 }
 
                 // 老師平時步步緊逼，怒氣爆發時速度大幅提升！
-                const teacherChaseSpeed = isTeacherRaging ? targetBase * 1.44 : targetBase * 1.18;
-                const relativeDiff = (currentSpeed - teacherChaseSpeed) / 11;
-                chaseGap = Math.max(0, Math.min(68, chaseGap + relativeDiff * dt));
+                const teacherChaseSpeed = gameplayState.isTeacherRaging ? targetBase * 1.44 : targetBase * 1.18;
+                const relativeDiff = (gameplayState.currentSpeed - teacherChaseSpeed) / 11;
+                gameplayState.chaseGap = Math.max(0, Math.min(68, gameplayState.chaseGap + relativeDiff * dt));
 
-                const visualGap = chaseGap <= 4
+                const visualGap = gameplayState.chaseGap <= 4
                     ? 10
-                    : (chaseGap <= 52
-                        ? 34 + ((chaseGap - 4) / 48) * (player.x - 16)
-                        : (player.x + 18) + ((chaseGap - 52) / 16) * (npc.width + 80));
-                npc.x = player.x - visualGap;
+                    : (gameplayState.chaseGap <= 52
+                        ? 34 + ((gameplayState.chaseGap - 4) / 48) * (runtimeState.player.x - 16)
+                        : (runtimeState.player.x + 18) + ((gameplayState.chaseGap - 52) / 16) * (runtimeState.npc.width + 80));
+                runtimeState.npc.x = runtimeState.player.x - visualGap;
 
                 // 檢查是否達成新的距離里程碑彩蛋
-                const curDistInt = Math.floor(distance);
+                const curDistInt = Math.floor(gameplayState.distance);
                 for (const m of STUDENT_MILESTONES) {
-                    if (curDistInt >= m.dist && highestMilestoneReached < m.dist) {
-                        highestMilestoneReached = m.dist;
+                    if (curDistInt >= m.dist && gameplayState.highestMilestoneReached < m.dist) {
+                        gameplayState.highestMilestoneReached = m.dist;
                         sfx.playFever();
-                        spawnParticles(player.x + 24, player.y + 12, '#facc15', 16, 1.25);
-                        spawnParticles(player.x + 24, player.y + 12, '#38bdf8', 12, 1.15);
-                        floatingTexts.push({
+                        spawnParticles(runtimeState.player.x + 24, runtimeState.player.y + 12, '#facc15', 16, 1.25);
+                        spawnParticles(runtimeState.player.x + 24, runtimeState.player.y + 12, '#38bdf8', 12, 1.15);
+                        runtimeState.floatingTexts.push({
                             text: `🎉 ${m.dist}M 里程碑！`,
-                            x: player.x + 24,
-                            y: player.y - 34,
+                            x: runtimeState.player.x + 24,
+                            y: runtimeState.player.y - 34,
                             vy: -55,
                             life: 1.4,
                             maxLife: 1.4
                         });
                         escapeTimerText.textContent = m.title;
                         escapeBanner.classList.remove('hidden');
-                        milestoneBannerTimer = 3.2;
-                        speechBubbleText = m.bubble;
-                        speechBubbleTimer = 3.0;
-                        npcSpeechBubbleText = m.npcBubble;
-                        npcSpeechBubbleTimer = 3.0;
-                        chaseGap = Math.min(68, chaseGap + 12);
-                        caffeine = Math.min(100, caffeine + 25);
-                        lightningBoostTimer = Math.max(lightningBoostTimer, 1.8);
+                        timerState.milestoneBannerTimer = 3.2;
+                        visualState.speechBubbleText = m.bubble;
+                        timerState.speechBubbleTimer = 3.0;
+                        visualState.npcSpeechBubbleText = m.npcBubble;
+                        timerState.npcSpeechBubbleTimer = 3.0;
+                        gameplayState.chaseGap = Math.min(68, gameplayState.chaseGap + 12);
+                        gameplayState.caffeine = Math.min(100, gameplayState.caffeine + 25);
+                        timerState.lightningBoostTimer = Math.max(timerState.lightningBoostTimer, 1.8);
                         if (m.dist === 1000) {
-                            hasShield = true;
-                            spawnParticles(player.x + 24, player.y + 24, '#38bdf8', 22, 1.4);
+                            gameplayState.hasShield = true;
+                            spawnParticles(runtimeState.player.x + 24, runtimeState.player.y + 24, '#38bdf8', 22, 1.4);
                         }
                         break;
                     }
                 }
 
-                const verticalDiff = Math.abs((player.y + player.height) - (npc.y + npc.height));
-                if (checkAABB(player.getHitbox(), npc.getHitbox()) || (chaseGap <= 4 && verticalDiff <= 28)) {
-                    const impactX = (npc.x + player.x + player.width) / 2;
-                    const impactY = player.y + 16;
+                const verticalDiff = Math.abs((runtimeState.player.y + runtimeState.player.height) - (runtimeState.npc.y + runtimeState.npc.height));
+                if (checkAABB(runtimeState.player.getHitbox(), runtimeState.npc.getHitbox()) || (gameplayState.chaseGap <= 4 && verticalDiff <= 28)) {
+                    const impactX = (runtimeState.npc.x + runtimeState.player.x + runtimeState.player.width) / 2;
+                    const impactY = runtimeState.player.y + 16;
                     triggerCatchImpact(impactX, impactY, '被班導逮住了！');
 
                     setTimeout(() => {
-                        if (gameState === 'PLAYING') {
-                            const milestoneNote = highestMilestoneReached > 0 ? `（達成 ${highestMilestoneReached}M 里程碑）` : '';
-                            endGame(false, `在 ${Math.floor(distance)}M 處被曾老師逮回教室寫札記了！${milestoneNote}`);
+                        if (gameSession.status === GAME_STATE.PLAYING) {
+                            const milestoneNote = gameplayState.highestMilestoneReached > 0 ? `（達成 ${gameplayState.highestMilestoneReached}M 里程碑）` : '';
+                            endGame(false, `在 ${Math.floor(gameplayState.distance)}M 處被曾老師逮回教室寫札記了！${milestoneNote}`);
                         }
                     }, 220);
                     return;
                 }
             }
 
-            spawnTimer -= dt;
-            if (spawnTimer <= 0) {
+            timerState.spawnTimer -= dt;
+            if (timerState.spawnTimer <= 0) {
                 const types = ['BAG', 'DESK', 'PAPERS', 'PLANE'];
                 const chosen = types[Math.floor(Math.random() * types.length)];
-                obstacles.push(new Obstacle(chosen, width + 30, groundY));
+                runtimeState.obstacles.push(new Obstacle(chosen, visualState.width + 30, visualState.groundY));
 
-                const boltChance = selectedMode === 'STUDENT' ? 0.56 : 0.65;
+                const boltChance = gameSession.mode === 'STUDENT' ? 0.56 : 0.65;
                 if (Math.random() < boltChance) {
                     // 閃電多層次分布：貼地滑鏟閃電、一般高空閃電、以及必須二段跳才能拿到的超高空閃電
                     let boltY;
@@ -2164,36 +1469,37 @@
                     if (chosen === 'PLANE') {
                         // 紙飛機出現時：55% 貼地滑鏟拿，45% 飛在紙飛機更上方需二段跳拿
                         if (Math.random() < 0.55) {
-                            boltY = groundY - 30;
+                            boltY = visualState.groundY - 30;
                         } else {
-                            boltY = groundY - 195;
+                            boltY = visualState.groundY - 195;
                             boltOffsetX = 95;
                         }
                     } else {
                         // 地面障礙出現時：55% 需精準二段跳拿取的超高空閃電 (groundY - 188 ~ -202)，45% 一般高空閃電
                         if (Math.random() < 0.55) {
-                            boltY = groundY - (188 + Math.floor(Math.random() * 16));
+                            boltY = visualState.groundY - (188 + Math.floor(Math.random() * 16));
                             boltOffsetX = 110;
                         } else {
-                            boltY = groundY - 135;
+                            boltY = visualState.groundY - 135;
                         }
                     }
-                    collectibles.push(new Collectible(width + boltOffsetX, boltY));
+                    runtimeState.collectibles.push(new Collectible(visualState.width + boltOffsetX, boltY));
                 }
-                const minInterval = selectedMode === 'STUDENT' ? 0.62 : 0.85;
-                const baseInterval = selectedMode === 'STUDENT' ? 1.22 : 1.55;
-                spawnTimer = Math.max(minInterval, baseInterval - distance * 0.0012);
+                const minInterval = gameSession.mode === 'STUDENT' ? 0.62 : 0.85;
+                const baseInterval = gameSession.mode === 'STUDENT' ? 1.22 : 1.55;
+                timerState.spawnTimer = Math.max(minInterval, baseInterval - gameplayState.distance * 0.0012);
             }
 
-            const pBox = player.getHitbox();
-            for (let i = obstacles.length - 1; i >= 0; i--) {
-                const obs = obstacles[i];
-                const obsSpeed = (selectedMode === 'STUDENT') ? currentSpeed * 1.16 : currentSpeed;
-                obs.update(dt, obsSpeed);
+            const worldSpeed = gameplayState.currentSpeed * (gameSession.mode === 'STUDENT' ? 1.16 : 1.0);
 
-                if (selectedMode === 'TEACHER' && skillActiveTimer > 0 && obs.x < shockwaveX + 40 && obs.x > player.x) {
+            const pBox = runtimeState.player.getHitbox();
+            for (let i = runtimeState.obstacles.length - 1; i >= 0; i--) {
+                const obs = runtimeState.obstacles[i];
+                obs.update(dt, worldSpeed);
+
+                if (gameSession.mode === 'TEACHER' && timerState.skillActiveTimer > 0 && obs.x < visualState.shockwaveX + 40 && obs.x > runtimeState.player.x) {
                     spawnParticles(obs.x + 16, obs.y + 16, '#f472b6', 8);
-                    obstacles.splice(i, 1);
+                    runtimeState.obstacles.splice(i, 1);
                     continue;
                 }
 
@@ -2201,279 +1507,199 @@
                     if (isSkillBoosting) {
                         const hitColor = isGirlBoosting ? '#f472b6' : '#4ade80';
                         spawnParticles(obs.x + 16, obs.y + 16, hitColor, 10);
-                        obstacles.splice(i, 1);
+                        runtimeState.obstacles.splice(i, 1);
                         continue;
-                    } else if (hasShield) {
-                        hasShield = false;
+                    } else if (gameplayState.hasShield) {
+                        gameplayState.hasShield = false;
                         sfx.playSkill();
-                        screenShakeTimer = 0.14;
-                        screenShakeIntensity = 3.5;
-                        spawnParticles(player.x + 24, player.y + 24, '#38bdf8', 18, 1.3);
-                        floatingTexts.push({
+                        timerState.screenShakeTimer = 0.14;
+                        visualState.screenShakeIntensity = 3.5;
+                        spawnParticles(runtimeState.player.x + 24, runtimeState.player.y + 24, '#38bdf8', 18, 1.3);
+                        runtimeState.floatingTexts.push({
                             text: '🛡️ 防護盾抵擋一次撞擊！',
-                            x: player.x + 24,
-                            y: player.y - 24,
+                            x: runtimeState.player.x + 24,
+                            y: runtimeState.player.y - 24,
                             vy: -60,
                             life: 1.2,
                             maxLife: 1.2
                         });
-                        speechBubbleText = '還好有 1000M 防護盾！';
-                        speechBubbleTimer = 2.4;
-                        obstacles.splice(i, 1);
+                        visualState.speechBubbleText = '還好有 1000M 防護盾！';
+                        timerState.speechBubbleTimer = 2.4;
+                        runtimeState.obstacles.splice(i, 1);
                         continue;
-                    } else if (player.stumbleTimer <= 0) {
-                        player.stumbleTimer = 0.85;
+                    } else if (runtimeState.player.stumbleTimer <= 0) {
+                        runtimeState.player.stumbleTimer = 0.85;
                         sfx.playCrash();
-                        spawnParticles(player.x + 20, player.y + 20, '#ef4444', 8);
-                        if (selectedMode === 'TEACHER') {
-                            teacherHp = Math.max(0, teacherHp - 20);
-                            teacherHpBar.style.width = `${teacherHp}%`;
-                            floatingTexts.push({
+                        spawnParticles(runtimeState.player.x + 20, runtimeState.player.y + 20, '#ef4444', 8);
+                        if (gameSession.mode === 'TEACHER') {
+                            gameplayState.teacherHp = Math.max(0, gameplayState.teacherHp - 20);
+                            teacherHpBar.style.width = `${gameplayState.teacherHp}%`;
+                            runtimeState.floatingTexts.push({
                                 text: '體力 -20! 減速!',
-                                x: player.x + 24,
-                                y: player.y - 16,
+                                x: runtimeState.player.x + 24,
+                                y: runtimeState.player.y - 16,
                                 vy: -65,
                                 life: 0.8,
                                 maxLife: 0.8
                             });
-                            obstacles.splice(i, 1);
-                            if (teacherHp <= 0) {
-                                endGame(false, `曾老師體力耗盡累倒在走廊了！共逮住 ${catchCount}/${TEACHER_TARGET_CATCH} 位。`);
+                            runtimeState.obstacles.splice(i, 1);
+                            if (gameplayState.teacherHp <= 0) {
+                                endGame(false, `曾老師體力耗盡累倒在走廊了！共逮住 ${gameplayState.catchCount}/${TEACHER_TARGET_CATCH} 位。`);
                                 return;
                             }
                         } else {
-                            if (!isTeacherRaging) {
-                                teacherRage = Math.min(100, teacherRage + 18);
+                            if (!gameplayState.isTeacherRaging) {
+                                gameplayState.teacherRage = Math.min(100, gameplayState.teacherRage + 18);
                             }
-                            floatingTexts.push({
+                            runtimeState.floatingTexts.push({
                                 text: '踉蹌減速! 老師怒氣上升!',
-                                x: player.x + 24,
-                                y: player.y - 16,
+                                x: runtimeState.player.x + 24,
+                                y: runtimeState.player.y - 16,
                                 vy: -65,
                                 life: 0.85,
                                 maxLife: 0.85
                             });
-                            obstacles.splice(i, 1);
+                            runtimeState.obstacles.splice(i, 1);
                         }
                         continue;
                     }
                 }
 
                 if (obs.x + obs.width < -50) {
-                    obstacles.splice(i, 1);
+                    runtimeState.obstacles.splice(i, 1);
                 }
             }
 
-            for (let i = collectibles.length - 1; i >= 0; i--) {
-                const item = collectibles[i];
-                item.update(dt, currentSpeed);
+            for (let i = runtimeState.collectibles.length - 1; i >= 0; i--) {
+                const item = runtimeState.collectibles[i];
+                item.update(dt, worldSpeed);
 
                 if (checkAABB(pBox, item.getHitbox())) {
                     sfx.playCollect();
                     spawnParticles(item.x + 14, item.y + 14, '#facc15', 10);
-                    collectibles.splice(i, 1);
+                    runtimeState.collectibles.splice(i, 1);
 
                     // 吃到閃電：不再瞬移改變間距，而是觸發 1.6 秒噴射加速！
-                    lightningBoostTimer = 1.6;
-                    floatingTexts.push({
+                    timerState.lightningBoostTimer = 1.6;
+                    runtimeState.floatingTexts.push({
                         text: '⚡ 噴射加速!',
-                        x: player.x + 24,
-                        y: player.y - 18,
+                        x: runtimeState.player.x + 24,
+                        y: runtimeState.player.y - 18,
                         vy: -60,
                         life: 0.75,
                         maxLife: 0.75
                     });
 
-                    if (selectedMode === 'TEACHER') {
-                        teacherHp = Math.min(TEACHER_MAX_HP, teacherHp + 15);
-                        teacherHpBar.style.width = `${teacherHp}%`;
+                    if (gameSession.mode === 'TEACHER') {
+                        gameplayState.teacherHp = Math.min(TEACHER_MAX_HP, gameplayState.teacherHp + 15);
+                        teacherHpBar.style.width = `${gameplayState.teacherHp}%`;
                     }
 
-                    if (!isFeverMode) {
-                        caffeine = Math.min(100, caffeine + 25);
-                        if (caffeine >= 100) {
-                            isFeverMode = true;
-                            feverTimer = 5.0;
+                    if (!gameplayState.isFeverMode) {
+                        gameplayState.caffeine = Math.min(100, gameplayState.caffeine + 25);
+                        if (gameplayState.caffeine >= 100) {
+                            gameplayState.isFeverMode = true;
+                            timerState.feverTimer = 5.0;
                             sfx.playFever();
-                            spawnParticles(player.x + 24, player.y + 24, '#facc15', 16);
+                            spawnParticles(runtimeState.player.x + 24, runtimeState.player.y + 24, '#facc15', 16);
                         }
                     } else {
-                        feverTimer = Math.min(5.0, feverTimer + 1.5);
+                        timerState.feverTimer = Math.min(5.0, timerState.feverTimer + 1.5);
                     }
                     continue;
                 }
 
                 if (item.x + item.width < -50) {
-                    collectibles.splice(i, 1);
+                    runtimeState.collectibles.splice(i, 1);
                 }
             }
 
-            for (let i = particles.length - 1; i >= 0; i--) {
-                const pt = particles[i];
+            for (let i = runtimeState.particles.length - 1; i >= 0; i--) {
+                const pt = runtimeState.particles[i];
                 pt.x += pt.vx * dt;
                 pt.y += pt.vy * dt;
                 pt.vy += 650 * dt;
                 pt.life -= dt;
-                if (pt.life <= 0) particles.splice(i, 1);
+                if (pt.life <= 0) runtimeState.particles.splice(i, 1);
             }
 
-            for (let i = dinoAfterimages.length - 1; i >= 0; i--) {
-                dinoAfterimages[i].life -= dt;
-                if (dinoAfterimages[i].life <= 0) dinoAfterimages.splice(i, 1);
+            for (let i = runtimeState.dinoAfterimages.length - 1; i >= 0; i--) {
+                runtimeState.dinoAfterimages[i].life -= dt;
+                if (runtimeState.dinoAfterimages[i].life <= 0) runtimeState.dinoAfterimages.splice(i, 1);
             }
 
-            for (let i = floatingTexts.length - 1; i >= 0; i--) {
-                const ft = floatingTexts[i];
+            for (let i = runtimeState.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = runtimeState.floatingTexts[i];
                 ft.y += ft.vy * dt;
                 ft.life -= dt;
-                if (ft.life <= 0) floatingTexts.splice(i, 1);
+                if (ft.life <= 0) runtimeState.floatingTexts.splice(i, 1);
             }
 
-            scoreDisplay.textContent = Math.floor(distance);
-            caffeineBar.style.width = `${caffeine}%`;
+            scoreDisplay.textContent = Math.floor(gameplayState.distance);
+            caffeineBar.style.width = `${gameplayState.caffeine}%`;
 
-            if (selectedMode === 'TEACHER') {
-                chaseBar.style.width = `${Math.max(4, Math.min(100, 100 - chaseGap))}%`;
-                if (isFeverMode) {
+            if (gameSession.mode === 'TEACHER') {
+                chaseBar.style.width = `${Math.max(4, Math.min(100, 100 - gameplayState.chaseGap))}%`;
+                if (gameplayState.isFeverMode) {
                     chaseStatusText.textContent = '閃電衝刺中!';
-                } else if (chaseGap < 25) {
-                    chaseStatusText.textContent = `快逮到了! (${catchCount}/29)`;
+                } else if (gameplayState.chaseGap < 25) {
+                    chaseStatusText.textContent = `快逮到了! (${gameplayState.catchCount}/29)`;
                 } else {
-                    chaseStatusText.textContent = `已抓 ${catchCount}/29 位`;
+                    chaseStatusText.textContent = `已抓 ${gameplayState.catchCount}/29 位`;
                 }
             } else {
-                chaseBar.style.width = `${Math.max(4, Math.min(100, (chaseGap / 68) * 100))}%`;
-                if (isTeacherRaging) {
-                    chaseStatusText.textContent = `🔥 老師怒氣爆發! (${teacherRageTimer.toFixed(1)}s)`;
-                } else if (chaseGap < 24) {
-                    chaseStatusText.textContent = `危險! 老師在身後! (怒氣 ${Math.floor(teacherRage)}%)`;
+                chaseBar.style.width = `${Math.max(4, Math.min(100, (gameplayState.chaseGap / 68) * 100))}%`;
+                if (gameplayState.isTeacherRaging) {
+                    chaseStatusText.textContent = `🔥 老師怒氣爆發! (${timerState.teacherRageTimer.toFixed(1)}s)`;
+                } else if (gameplayState.chaseGap < 24) {
+                    chaseStatusText.textContent = `危險! 老師在身後! (怒氣 ${Math.floor(gameplayState.teacherRage)}%)`;
                 } else if (isSkillBoosting) {
                     chaseStatusText.textContent = '技能衝刺無敵中!';
-                } else if (isFeverMode) {
+                } else if (gameplayState.isFeverMode) {
                     chaseStatusText.textContent = '閃電狂熱加速中!';
                 } else {
-                    chaseStatusText.textContent = `曾老師怒氣 ${Math.floor(teacherRage)}%`;
+                    chaseStatusText.textContent = `曾老師怒氣 ${Math.floor(gameplayState.teacherRage)}%`;
                 }
             }
         }
 
         function render() {
-            ctx.save();
-
-            if (screenShakeTimer > 0) {
-                const shakeX = (Math.random() - 0.5) * 2 * screenShakeIntensity;
-                const shakeY = (Math.random() - 0.5) * 2 * screenShakeIntensity;
-                ctx.translate(Math.floor(shakeX), Math.floor(shakeY));
-            }
-
-            ctx.clearRect(-20, -20, width + 40, height + 40);
-            drawBackground();
-
-            for (const item of collectibles) item.draw(ctx);
-            for (const obs of obstacles) obs.draw(ctx);
-
-            for (const img of dinoAfterimages) {
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, img.life * 2.2);
-                if (img.isGirl) {
-                    const mat = img.isSliding ? GIRL_SLIDE : (img.frame === 0 ? GIRL_RUN_1 : GIRL_RUN_2);
-                    const drawY = img.isSliding ? img.y - 12 : img.y;
-                    drawPixelMatrix(ctx, mat, {
-                        'K': '#831843', 'H': '#db2777', 'A': '#f472b6',
-                        'S': '#fbcfe8', 'W': '#fdf2f8', 'P': '#f43f5e',
-                        'B': '#ec4899', 'N': '#be185d', 'Y': '#fde047',
-                        'R': '#fb7185'
-                    }, img.x, drawY, 3);
-                } else {
-                    const mat = img.frame === 0 ? STUDENT_DINO_1 : STUDENT_DINO_2;
-                    drawPixelMatrix(ctx, mat, {
-                        'K': '#14532d', 'H': '#22c55e', 'S': '#86efac',
-                        'W': '#bbf7d0', 'B': '#16a34a', 'N': '#15803d',
-                        'Y': '#a3e635', 'R': '#4ade80'
-                    }, img.x, img.y, 3);
-                }
-                ctx.restore();
-            }
-
-            if (gameState === 'START' || gameState === 'GAMEOVER') {
-                if (demoTeacher) demoTeacher.draw(ctx, false);
-                if (demoStudent) demoStudent.draw(ctx, false);
-            } else {
-                if (npc) npc.draw(ctx, false);
-                if (player) {
-                    player.draw(ctx, isFeverMode);
-                    if (hasShield) {
-                        ctx.save();
-                        const pulse = Math.sin(performance.now() * 0.008) * 2;
-                        ctx.strokeStyle = '#38bdf8';
-                        ctx.lineWidth = 3;
-                        ctx.strokeRect(
-                            Math.floor(player.x - 7 - pulse),
-                            Math.floor(player.y - 7 - pulse),
-                            Math.floor(player.width + 14 + pulse * 2),
-                            Math.floor(player.height + 14 + pulse * 2)
-                        );
-                        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-                        ctx.fillRect(
-                            Math.floor(player.x - 5),
-                            Math.floor(player.y - 5),
-                            player.width + 10,
-                            player.height + 10
-                        );
-                        ctx.restore();
-                    }
-                }
-            }
-
-            if (selectedMode === 'TEACHER' && skillActiveTimer > 0 && shockwaveX > 0 && shockwaveX < width + 60) {
-                ctx.save();
-                ctx.strokeStyle = '#f472b6';
-                ctx.lineWidth = 5;
-                ctx.beginPath();
-                ctx.arc(shockwaveX - 20, groundY - 28, 36, -Math.PI * 0.45, Math.PI * 0.45);
-                ctx.stroke();
-                ctx.strokeStyle = '#fde047';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(shockwaveX - 8, groundY - 28, 48, -Math.PI * 0.45, Math.PI * 0.45);
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            if (player && speechBubbleTimer > 0 && speechBubbleText) {
-                drawSpeechBubble(ctx, speechBubbleText, player.x + player.width / 2, player.y, width);
-            }
-
-            if (npc && npcSpeechBubbleTimer > 0 && npcSpeechBubbleText) {
-                drawSpeechBubble(ctx, npcSpeechBubbleText, npc.x + npc.width / 2, npc.y, width);
-            }
-
-            for (const pt of particles) {
-                ctx.fillStyle = pt.color;
-                ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), pt.size, pt.size);
-            }
-
-            for (const ft of floatingTexts) {
-                ctx.save();
-                const alpha = Math.min(1, ft.life * 2);
-                ctx.globalAlpha = alpha;
-                ctx.font = '900 20px "Noto Sans TC", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.lineWidth = 4;
-                ctx.strokeStyle = '#111827';
-                ctx.strokeText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
-                ctx.fillStyle = '#facc15';
-                ctx.fillText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
-                ctx.restore();
-            }
-
-            ctx.restore();
+            renderGameFrame(ctx, {
+                width: visualState.width,
+                height: visualState.height,
+                groundY: visualState.groundY,
+                bgScrollX: visualState.bgScrollX,
+                screenShakeTimer: timerState.screenShakeTimer,
+                screenShakeIntensity: visualState.screenShakeIntensity,
+                collectibles: runtimeState.collectibles,
+                obstacles: runtimeState.obstacles,
+                dinoAfterimages: runtimeState.dinoAfterimages,
+                showDemoActors:
+                    gameSession.status === GAME_STATE.START ||
+                    gameSession.status === GAME_STATE.GAMEOVER,
+                demoTeacher: runtimeState.demoTeacher,
+                demoStudent: runtimeState.demoStudent,
+                npc: runtimeState.npc,
+                player: runtimeState.player,
+                isFeverMode: gameplayState.isFeverMode,
+                hasShield: gameplayState.hasShield,
+                shieldAnimationTime: performance.now(),
+                showShockwave:
+                    gameSession.mode === 'TEACHER' && timerState.skillActiveTimer > 0,
+                shockwaveX: visualState.shockwaveX,
+                playerSpeechBubbleTimer: timerState.speechBubbleTimer,
+                playerSpeechBubbleText: visualState.speechBubbleText,
+                npcSpeechBubbleTimer: timerState.npcSpeechBubbleTimer,
+                npcSpeechBubbleText: visualState.npcSpeechBubbleText,
+                particles: runtimeState.particles,
+                floatingTexts: runtimeState.floatingTexts
+            });
         }
 
         function gameLoop(timestamp) {
-            if (!lastTime) lastTime = timestamp;
-            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
-            lastTime = timestamp;
+            if (!appState.lastTime) appState.lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - appState.lastTime) / 1000);
+            appState.lastTime = timestamp;
 
             update(dt);
             render();
@@ -2490,8 +1716,8 @@
         document.getElementById('pick-boy-btn').addEventListener('click', () => selectStudentGender('BOY'));
         document.getElementById('pick-girl-btn').addEventListener('click', () => selectStudentGender('GIRL'));
 
-        document.getElementById('open-leaderboard-btn').addEventListener('click', () => openLeaderboard(selectedMode));
-        document.getElementById('gameover-lb-btn').addEventListener('click', () => openLeaderboard(selectedMode));
+        document.getElementById('open-leaderboard-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
+        document.getElementById('gameover-lb-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
         document.getElementById('close-leaderboard-btn').addEventListener('click', () => {
             document.getElementById('leaderboard-modal').classList.add('hidden');
         });
@@ -2516,26 +1742,30 @@
         document.getElementById('start-btn').addEventListener('click', startGame);
         document.getElementById('restart-btn').addEventListener('click', startGame);
         document.getElementById('back-menu-btn').addEventListener('click', () => {
-            gameState = 'START';
+            gameSession.status = GAME_STATE.START;
+            timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
             gameoverScreen.classList.add('hidden');
             startScreen.classList.remove('hidden');
         });
 
         document.getElementById('pause-btn').addEventListener('click', () => {
-            if (gameState === 'PLAYING') {
-                gameState = 'PAUSED';
+            if (gameSession.status === GAME_STATE.PLAYING) {
+                gameSession.status = GAME_STATE.PAUSED;
                 pauseScreen.classList.remove('hidden');
             }
         });
         document.getElementById('resume-btn').addEventListener('click', () => {
-            if (gameState === 'PAUSED') {
-                gameState = 'PLAYING';
-                lastTime = performance.now();
+            if (gameSession.status === GAME_STATE.PAUSED) {
+                gameSession.status = GAME_STATE.PLAYING;
+                appState.lastTime = performance.now();
                 pauseScreen.classList.add('hidden');
             }
         });
         document.getElementById('quit-btn').addEventListener('click', () => {
-            gameState = 'START';
+            gameSession.status = GAME_STATE.START;
+            timerState.screenShakeTimer = 0;
+            visualState.screenShakeIntensity = 0;
             pauseScreen.classList.add('hidden');
             hud.classList.add('hidden');
             touchControls.classList.add('hidden');
@@ -2546,21 +1776,21 @@
         });
 
         document.getElementById('dismiss-rotate-btn').addEventListener('click', () => {
-            rotateDismissed = true;
+            appState.rotateDismissed = true;
             rotateBanner.classList.add('hidden');
         });
 
         function handleJumpAction(e) {
             if (e) e.preventDefault();
-            if (gameState === 'PLAYING' && player) {
-                const jumped = player.jump();
-                if (jumped) sfx.playJump(player.jumpCount === 2);
+            if (gameSession.status === GAME_STATE.PLAYING && runtimeState.player) {
+                const jumped = runtimeState.player.jump();
+                if (jumped) sfx.playJump(runtimeState.player.jumpCount === 2);
             }
         }
         function handleSlideAction(e) {
             if (e) e.preventDefault();
-            if (gameState === 'PLAYING' && player) {
-                player.slide();
+            if (gameSession.status === GAME_STATE.PLAYING && runtimeState.player) {
+                runtimeState.player.slide();
                 sfx.playSlide();
             }
         }
@@ -2583,7 +1813,7 @@
         btnSkill.addEventListener('mousedown', handleSkillAction);
 
         window.addEventListener('keydown', (e) => {
-            if (gameState !== 'PLAYING') return;
+            if (gameSession.status !== GAME_STATE.PLAYING) return;
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 e.preventDefault();
                 handleJumpAction();
@@ -2598,10 +1828,10 @@
 
         window.onload = function () {
             resizeCanvas();
-            demoTeacher = new RunnerEntity('TEACHER', groundY, width * 0.32);
-            demoStudent = new RunnerEntity('STUDENT', groundY, width * 0.32 + 135);
+            runtimeState.demoTeacher = new RunnerEntity('TEACHER', visualState.groundY, visualState.width * 0.32);
+            runtimeState.demoStudent = new RunnerEntity('STUDENT', visualState.groundY, visualState.width * 0.32 + 135);
             const menuBestEl = document.getElementById('menu-best-score');
-            if (menuBestEl) menuBestEl.textContent = bestScore;
+            if (menuBestEl) menuBestEl.textContent = appState.bestScore;
             requestAnimationFrame(gameLoop);
         };
     </script>
