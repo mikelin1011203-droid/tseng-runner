@@ -631,15 +631,9 @@
         import { createVisualState } from './js/game/visual-state.js';
         import { createAppState } from './js/game/app-state.js';
         import { initializeKeyboardControls } from './js/input/keyboard.js';
-
+        import { initializePointerControls } from './js/input/pointer.js';
 
         const sfx = new SoundEngine();
-
-        /**
-         * ==========================================
-         * 4. 頭頂 16-Bit 像素對話氣泡框
-         * ==========================================
-         */
 
         /**
          * ==========================================
@@ -1805,14 +1799,14 @@
         const btnSlide = document.getElementById('btn-slide');
         const btnSkill = document.getElementById('btn-skill');
 
-        btnJump.addEventListener('touchstart', handleJumpAction, { passive: false });
-        btnJump.addEventListener('mousedown', handleJumpAction);
-
-        btnSlide.addEventListener('touchstart', handleSlideAction, { passive: false });
-        btnSlide.addEventListener('mousedown', handleSlideAction);
-
-        btnSkill.addEventListener('touchstart', handleSkillAction, { passive: false });
-        btnSkill.addEventListener('mousedown', handleSkillAction);
+        initializePointerControls({
+            jumpButton: btnJump,
+            slideButton: btnSlide,
+            skillButton: btnSkill,
+            onJump: handleJumpAction,
+            onSlide: handleSlideAction,
+            onSkill: handleSkillAction
+        });
 
         initializeKeyboardControls({
             getStatus: () => gameSession.status,
