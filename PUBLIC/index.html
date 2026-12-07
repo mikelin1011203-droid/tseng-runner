@@ -632,6 +632,7 @@
         import { createAppState } from './js/game/app-state.js';
         import { initializeKeyboardControls } from './js/input/keyboard.js';
         import { initializePointerControls } from './js/input/pointer.js';
+        import { initializeMenuControls } from './js/ui/menu-controls.js';
 
         const sfx = new SoundEngine();
 
@@ -1707,10 +1708,14 @@
          * 6. 按鈕與鍵盤觸控事件綁定
          * ==========================================
          */
-        document.getElementById('select-mode-teacher').addEventListener('click', () => selectMode('TEACHER'));
-        document.getElementById('select-mode-student').addEventListener('click', () => selectMode('STUDENT'));
-        document.getElementById('pick-boy-btn').addEventListener('click', () => selectStudentGender('BOY'));
-        document.getElementById('pick-girl-btn').addEventListener('click', () => selectStudentGender('GIRL'));
+        initializeMenuControls({
+            teacherModeButton: document.getElementById('select-mode-teacher'),
+            studentModeButton: document.getElementById('select-mode-student'),
+            boyButton: document.getElementById('pick-boy-btn'),
+            girlButton: document.getElementById('pick-girl-btn'),
+            onSelectMode: selectMode,
+            onSelectStudentGender: selectStudentGender
+        });
 
         document.getElementById('open-leaderboard-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
         document.getElementById('gameover-lb-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
