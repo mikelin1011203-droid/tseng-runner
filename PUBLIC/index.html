@@ -1462,8 +1462,39 @@
                 const chosen = types[Math.floor(Math.random() * types.length)];
                 runtimeState.obstacles.push(new Obstacle(chosen, visualState.width + 30, visualState.groundY));
 
-                const boltChance = gameSession.mode === 'STUDENT' ? 0.56 : 0.65;
-                if (Math.random() < boltChance) {
+               // 計數器累加（1 或 2）
+            gameplayState.obstacleSpawnCounter++;
+            const shouldSpawnBolt = (gameplayState.obstacleSpawnCounter === gameplayState.boltTargetInPair);
+
+            // 每滿 2 個障礙物就重置新一輪，並隨機抽下一組要配在第 1 個還是第 2 個
+            if (gameplayState.obstacleSpawnCounter >= 2) {
+                gameplayState.obstacleSpawnCounter = 0;
+                gameplayState.boltTargetInPair = Math.random() < 0.5 ? 1 : 2;
+            }
+
+            if (shouldSpawnBolt) {
+                // 閃電多層次分布：貼地滑鏟閃電、一般高空閃電、以及必須二段跳才能拿到的超高空閃電
+                let boltY;
+                let boltOffsetX = 135;
+                if (chosen === 'PLANE') {
+                    // 紙飛機出現時：55% 貼地滑鏟拿，45% 飛在紙飛機更上方需二段跳拿
+                    if (Math.random() < 0.55) {
+                        boltY = visualState.groundY - 30;
+                    } else {
+                        boltY = visualState.groundY - 195;
+                        boltOffsetX = 95;
+                    }
+                } else {
+                    // 地面障礙出現時：55% 需精準二段跳拿取的超高空閃電 (groundY - 188 ~ -202)，45% 一般高空閃電
+                    if (Math.random() < 0.55) {
+                        boltY = visualState.groundY - (188 + Math.floor(Math.random() * 16));
+                        boltOffsetX = 110;
+                    } else {
+                        boltY = visualState.groundY - 135;
+                    }
+                }
+                runtimeState.collectibles.push(new Collectible(visualState.width + boltOffsetX, boltY));
+            }
                     // 閃電多層次分布：貼地滑鏟閃電、一般高空閃電、以及必須二段跳才能拿到的超高空閃電
                     let boltY;
                     let boltOffsetX = 135;
