@@ -630,6 +630,7 @@
         import { createGameplayState } from './js/game/gameplay-state.js';
         import { createVisualState } from './js/game/visual-state.js';
         import { createAppState } from './js/game/app-state.js';
+        import { initializeKeyboardControls } from './js/input/keyboard.js';
 
 
         const sfx = new SoundEngine();
@@ -1813,18 +1814,12 @@
         btnSkill.addEventListener('touchstart', handleSkillAction, { passive: false });
         btnSkill.addEventListener('mousedown', handleSkillAction);
 
-        window.addEventListener('keydown', (e) => {
-            if (gameSession.status !== GAME_STATE.PLAYING) return;
-            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-                e.preventDefault();
-                handleJumpAction();
-            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-                e.preventDefault();
-                handleSlideAction();
-            } else if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-                e.preventDefault();
-                activateSkill();
-            }
+        initializeKeyboardControls({
+            getStatus: () => gameSession.status,
+            playingState: GAME_STATE.PLAYING,
+            onJump: handleJumpAction,
+            onSlide: handleSlideAction,
+            onSkill: activateSkill
         });
 
         window.onload = function () {
