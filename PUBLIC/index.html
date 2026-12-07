@@ -633,6 +633,7 @@
         import { initializeKeyboardControls } from './js/input/keyboard.js';
         import { initializePointerControls } from './js/input/pointer.js';
         import { initializeMenuControls } from './js/ui/menu-controls.js';
+        import { initializeLeaderboardControls } from './js/ui/leaderboard-controls.js';
 
         const sfx = new SoundEngine();
 
@@ -1717,15 +1718,20 @@
             onSelectStudentGender: selectStudentGender
         });
 
-        document.getElementById('open-leaderboard-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
-        document.getElementById('gameover-lb-btn').addEventListener('click', () => openLeaderboard(gameSession.mode));
-        document.getElementById('close-leaderboard-btn').addEventListener('click', () => {
-            document.getElementById('leaderboard-modal').classList.add('hidden');
-        });
-        document.getElementById('lb-tab-teacher').addEventListener('click', () => openLeaderboard('TEACHER'));
-        document.getElementById('lb-tab-student').addEventListener('click', () => openLeaderboard('STUDENT'));
-        document.getElementById('retry-cloud-btn').addEventListener('click', () => {
-            if (window.retryCloudConnect) window.retryCloudConnect();
+        initializeLeaderboardControls({
+            openButton: document.getElementById('open-leaderboard-btn'),
+            gameoverButton: document.getElementById('gameover-lb-btn'),
+            closeButton: document.getElementById('close-leaderboard-btn'),
+            teacherTabButton: document.getElementById('lb-tab-teacher'),
+            studentTabButton: document.getElementById('lb-tab-student'),
+            retryCloudButton: document.getElementById('retry-cloud-btn'),
+            onOpenLeaderboard: (tab) => openLeaderboard(tab || gameSession.mode),
+            onCloseLeaderboard: () => {
+                document.getElementById('leaderboard-modal').classList.add('hidden');
+            },
+            onRetryCloudConnect: () => {
+                if (window.retryCloudConnect) window.retryCloudConnect();
+            }
         });
 
         const muteBtn = document.getElementById('mute-btn');
