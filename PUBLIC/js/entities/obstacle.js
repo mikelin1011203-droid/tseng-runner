@@ -50,6 +50,15 @@ export class Obstacle {
     }
 
     getHitbox() {
+        if (this.type === 'PLANE') {
+            return {
+                x: this.x + 6,
+                y: this.y + 6,
+                width: this.width - 12,
+                height: this.height
+            };
+        }
+
         return {
             x: this.x + 6,
             y: this.y + 6,
