@@ -447,27 +447,42 @@
         <!-- 手機橫向掌機雙手操作按鈕區 -->
         <div id="touch-controls"
             class="hidden absolute bottom-3 left-0 right-0 px-4 sm:px-8 flex justify-between items-end pointer-events-none z-10 safe-area-container">
+
+            <!-- 滑鏟按鈕 -->
             <button id="btn-slide" type="button"
                 class="pointer-events-auto w-24 sm:w-28 h-14 sm:h-16 bg-sky-600/90 active:bg-sky-500 text-white font-black text-xs sm:text-sm pixel-btn flex flex-col items-center justify-center">
                 <span class="text-base sm:text-lg leading-none">⬇</span>
-                <span>滑鏟</span>
+                <span class="flex items-center gap-1">
+                    <span>滑鏟</span>
+                    <span class="text-[10px] text-white/70">(S)</span>
+                </span>
             </button>
 
             <div class="pointer-events-auto flex items-end gap-2.5 sm:gap-3">
+                <!-- 技能按鈕 -->
                 <button id="btn-skill" type="button"
                     class="relative w-24 sm:w-28 h-14 sm:h-16 bg-purple-600/95 active:bg-purple-500 text-white font-black text-[11px] sm:text-xs pixel-btn flex flex-col items-center justify-center overflow-hidden">
                     <div id="skill-cd-overlay"
-                        class="hidden absolute inset-0 bg-zinc-950/80 flex items-center justify-center pixel-font text-xs text-amber-300">
+                        class="hidden absolute inset-0 bg-zinc-950/80 flex items-center justify-center pixel-font text-xs text-amber-300 z-20">
                         7.0
                     </div>
-                    <span id="skill-icon" class="text-base sm:text-lg leading-none">📢</span>
-                    <span id="skill-name">過來！</span>
+                    <span id="skill-icon" class="text-base sm:text-lg leading-none">🦖</span>
+
+                    <!-- 將名稱與提示拆開，保護 (E) 不被 JS 覆蓋 -->
+                    <span class="flex items-center justify-center gap-1 mt-0.5">
+                        <span id="skill-name">暴龍俯衝</span>
+                        <span class="text-[10px] text-white/70">(E)</span>
+                    </span>
                 </button>
 
+                <!-- 跳躍按鈕 -->
                 <button id="btn-jump" type="button"
                     class="w-24 sm:w-28 h-14 sm:h-16 bg-amber-500/95 active:bg-amber-400 text-zinc-950 font-black text-xs sm:text-sm pixel-btn flex flex-col items-center justify-center">
                     <span class="text-base sm:text-lg leading-none">⬆</span>
-                    <span>跳躍 x2</span>
+                    <span class="flex items-center gap-1">
+                        <span>跳躍 x2</span>
+                        <span class="text-[10px] text-black/60">(W)</span>
+                    </span>
                 </button>
             </div>
         </div>
