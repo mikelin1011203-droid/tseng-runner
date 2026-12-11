@@ -14,5 +14,7 @@ export function createVisualState() {
         speechBubbleText: '',
         npcSpeechBubbleText: '',
         screenShakeIntensity: 0,
+        speedLinesAlpha: 0,
+        reviveBeamProgress: 0,
     };
 }

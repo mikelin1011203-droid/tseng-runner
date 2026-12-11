@@ -47,25 +47,63 @@ export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
 }
 
 export function drawBackground(ctx, width, height, groundY, bgScrollX) {
-    ctx.fillStyle = '#181e30';
+    // 夜色牆面漸層
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    wallGrad.addColorStop(0, '#121828');
+    wallGrad.addColorStop(0.65, '#192238');
+    wallGrad.addColorStop(1, '#141b2e');
+    ctx.fillStyle = wallGrad;
     ctx.fillRect(0, 0, width, groundY);
 
-    ctx.fillStyle = '#0f1320';
+    // 遠景星空與月亮視差層 (0.15x)
+    const moonX = ((width * 0.78 - bgScrollX * 0.04) % (width + 160) + (width + 160)) % (width + 160) - 80;
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.09)';
+    ctx.fillRect(Math.floor(moonX - 18), 44, 56, 56);
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.22)';
+    ctx.fillRect(Math.floor(moonX - 6), 54, 32, 32);
+
+    // 天花板與閃爍日光燈
+    ctx.fillStyle = '#0c101b';
     ctx.fillRect(0, 0, width, 28);
 
     const spacing = 220;
     const offset = -(bgScrollX * 0.65) % spacing;
+    const now = performance.now();
 
     for (let x = offset - spacing; x < width + spacing; x += spacing) {
+        const windowX = Math.floor(x + 20);
+        // 走廊高窗外框
         ctx.fillStyle = '#0b101d';
-        ctx.fillRect(Math.floor(x + 20), 44, 110, 96);
+        ctx.fillRect(windowX, 44, 110, 96);
         ctx.fillStyle = '#1e293b';
-        ctx.fillRect(Math.floor(x + 24), 48, 48, 88);
-        ctx.fillRect(Math.floor(x + 78), 48, 48, 88);
+        ctx.fillRect(windowX + 4, 48, 48, 88);
+        ctx.fillRect(windowX + 58, 48, 48, 88);
 
-        ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
-        ctx.fillRect(Math.floor(x + 88), 58, 18, 18);
+        // 窗格月光斜射光束
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
+        ctx.beginPath();
+        ctx.moveTo(windowX + 8, 140);
+        ctx.lineTo(windowX + 102, 140);
+        ctx.lineTo(windowX + 138, groundY - 12);
+        ctx.lineTo(windowX + 26, groundY - 12);
+        ctx.closePath();
+        ctx.fill();
 
+        // 窗內星星點點
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.22)';
+        ctx.fillRect(windowX + 68, 58, 14, 14);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.25)';
+        ctx.fillRect(windowX + 18, 64, 4, 4);
+        ctx.fillRect(windowX + 34, 82, 3, 3);
+
+        // 走廊日光燈管 (偶爾微閃)
+        const flicker = Math.sin(now * 0.008 + x * 0.05) > -0.92 ? 1 : 0.35;
+        ctx.fillStyle = `rgba(224, 242, 254, ${0.75 * flicker})`;
+        ctx.fillRect(windowX + 22, 24, 66, 4);
+        ctx.fillStyle = `rgba(186, 230, 253, ${0.1 * flicker})`;
+        ctx.fillRect(windowX + 12, 28, 86, 14);
+
+        // 教室木門與公告欄
         ctx.fillStyle = '#3f2e21';
         ctx.fillRect(Math.floor(x + 150), 54, 52, groundY - 54);
         ctx.fillStyle = '#291d14';
@@ -74,11 +112,15 @@ export function drawBackground(ctx, width, height, groundY, bgScrollX) {
         ctx.fillRect(Math.floor(x + 192), 140, 5, 5);
     }
 
+    // 踢腳板
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, groundY - 12, width, 12);
 
+    // 地板主體與反射高光帶
     ctx.fillStyle = '#28324a';
     ctx.fillRect(0, groundY, width, height - groundY);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.fillRect(0, groundY + 6, width, 10);
 
     const tileW = 48;
     const tileOffset = -(bgScrollX % tileW);
@@ -88,6 +130,59 @@ export function drawBackground(ctx, width, height, groundY, bgScrollX) {
     }
     ctx.fillStyle = '#3b486b';
     ctx.fillRect(0, groundY, width, 4);
+}
+
+export function drawSpeedLines(ctx, width, height, alpha = 0, color = 'rgba(250, 204, 21, 0.35)') {
+    if (alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = color;
+    const t = performance.now() * 0.025;
+    for (let i = 0; i < 12; i++) {
+        const y = ((i * 37 + Math.floor(t * 2)) % Math.max(120, height - 40)) + 20;
+        const len = 60 + ((i * 53) % 110);
+        const x = width - ((t * 40 + i * 197) % (width + 180));
+        ctx.fillRect(Math.floor(x), Math.floor(y), len, 2);
+    }
+    ctx.restore();
+}
+
+export function drawReviveEffect(ctx, x, y, width, height, groundY, progress) {
+    if (progress <= 0 || progress >= 1) return;
+    ctx.save();
+    const cx = Math.floor(x + width / 2);
+    const cy = Math.floor(y + height / 2);
+    const beamAlpha = Math.sin(progress * Math.PI);
+    const beamWidth = Math.max(12, Math.floor((width + 28) * (1 - progress * 0.35)));
+
+    // 貫穿天地的像素復甦光柱
+    const beamGrad = ctx.createLinearGradient(cx - beamWidth / 2, 0, cx + beamWidth / 2, 0);
+    beamGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+    beamGrad.addColorStop(0.5, `rgba(110, 231, 183, ${0.72 * beamAlpha})`);
+    beamGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(cx - beamWidth / 2, 0, beamWidth, groundY);
+
+    // 內核金色能量柱
+    const coreW = Math.max(6, Math.floor(beamWidth * 0.36));
+    ctx.fillStyle = `rgba(254, 240, 138, ${0.8 * beamAlpha})`;
+    ctx.fillRect(cx - coreW / 2, 0, coreW, groundY);
+
+    // 擴散復甦衝擊光環
+    const ringRadius = 16 + progress * 150;
+    ctx.strokeStyle = `rgba(52, 211, 153, ${0.95 * (1 - progress)})`;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(250, 204, 21, ${0.85 * (1 - progress)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(4, ringRadius * 0.68), 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
 }
 
 export function drawParticles(ctx, particles) {
@@ -254,7 +349,10 @@ export function renderGameFrame(ctx, frame) {
         npcSpeechBubbleTimer,
         npcSpeechBubbleText,
         particles,
-        floatingTexts
+        floatingTexts,
+        speedLinesAlpha = 0,
+        speedLinesColor = 'rgba(250, 204, 21, 0.35)',
+        reviveBeamProgress = 0
     } = frame;
 
     ctx.save();
@@ -268,6 +366,7 @@ export function renderGameFrame(ctx, frame) {
     ctx.clearRect(-20, -20, width + 40, height + 40);
 
     drawBackground(ctx, width, height, groundY, bgScrollX);
+    drawSpeedLines(ctx, width, height, speedLinesAlpha, speedLinesColor);
 
     for (const item of collectibles) {
         item.draw(ctx);
@@ -296,6 +395,18 @@ export function renderGameFrame(ctx, frame) {
                     player.width,
                     player.height,
                     shieldAnimationTime
+                );
+            }
+
+            if (reviveBeamProgress > 0 && reviveBeamProgress < 1) {
+                drawReviveEffect(
+                    ctx,
+                    player.x,
+                    player.y,
+                    player.width,
+                    player.height,
+                    groundY,
+                    reviveBeamProgress
                 );
             }
         }

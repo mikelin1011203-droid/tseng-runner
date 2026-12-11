@@ -33,6 +33,10 @@ export function createGameplayState() {
         // 老師怒氣
         teacherRage: 0,
         isTeacherRaging: false,
-        ragePreWarned: false
+        ragePreWarned: false,
+
+        // 復甦與單局時間
+        reviveCount: 0,
+        runStartTime: 0
     };
 }
