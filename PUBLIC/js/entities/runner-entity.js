@@ -48,16 +48,32 @@ export class RunnerEntity {
 
         this.runFrameTimer = 0;
         this.runFrame = 0;
+        this.animPhase = 0;
         this.stumbleTimer = 0;
         this.isDinoDash = false;
         this.isGirlSpeedBoost = false;
+        this.isReviving = false;
+        this.reviveInvulnTimer = 0;
+
+        // 流暢動畫變形參數 (擠壓/拉伸/傾斜)
+        this.scaleX = 1;
+        this.scaleY = 1;
+        this.leanAngle = 0;
+        this.doubleJumpSpin = 0;
+        this.justLanded = false;
     }
 
     jump() {
         if (this.jumpCount < this.maxJumps) {
             if (this.isSliding) this.stopSlide();
-            this.vy = this.jumpCount === 0 ? this.jumpForce : this.jumpForce * 0.92;
+            const isDouble = this.jumpCount === 1;
+            this.vy = isDouble ? this.jumpForce * 0.92 : this.jumpForce;
             this.jumpCount++;
+            this.scaleX = isDouble ? 0.78 : 0.82;
+            this.scaleY = isDouble ? 1.26 : 1.2;
+            if (isDouble) {
+                this.doubleJumpSpin = Math.PI * 2;
+            }
             return true;
         }
         return false;
@@ -70,6 +86,8 @@ export class RunnerEntity {
         if (!this.isSliding) {
             this.isSliding = true;
             this.height = this.slideHeight;
+            this.scaleX = 1.2;
+            this.scaleY = 0.84;
             if (this.jumpCount === 0) {
                 this.y = this.groundY - this.height;
             }
@@ -81,16 +99,27 @@ export class RunnerEntity {
         this.isSliding = false;
         this.height = this.normalHeight;
         this.y = this.groundY - this.height;
+        this.scaleX = 0.9;
+        this.scaleY = 1.1;
     }
 
     update(dt) {
+        this.justLanded = false;
+        const wasInAir = this.jumpCount > 0;
+
         this.vy += this.gravity * dt;
         this.y += this.vy * dt;
 
         if (this.y + this.height >= this.groundY) {
             this.y = this.groundY - this.height;
             this.vy = 0;
+            if (wasInAir) {
+                this.justLanded = true;
+                this.scaleX = 1.24;
+                this.scaleY = 0.78;
+            }
             this.jumpCount = 0;
+            this.doubleJumpSpin = 0;
         }
 
         if (this.isSliding) {
@@ -104,9 +133,29 @@ export class RunnerEntity {
             this.stumbleTimer -= dt;
         }
 
+        if (this.reviveInvulnTimer > 0) {
+            this.reviveInvulnTimer = Math.max(0, this.reviveInvulnTimer - dt);
+        }
+
+        // 彈性恢復形變
+        const springFactor = 1 - Math.exp(-16 * dt);
+        this.scaleX += (1 - this.scaleX) * springFactor;
+        this.scaleY += (1 - this.scaleY) * springFactor;
+
+        if (this.doubleJumpSpin > 0) {
+            this.doubleJumpSpin = Math.max(0, this.doubleJumpSpin - dt * 18);
+        }
+
+        const targetLean = this.isSliding
+            ? -0.06
+            : (this.isDinoDash || this.isGirlSpeedBoost ? 0.14 : (this.jumpCount > 0 ? this.vy * 0.00018 : 0.04));
+        this.leanAngle += (targetLean - this.leanAngle) * springFactor;
+
         if (this.jumpCount === 0 && !this.isSliding) {
             this.runFrameTimer += dt;
-            const animRate = (this.isDinoDash || this.isGirlSpeedBoost) ? 0.055 : 0.1;
+            const boost = this.isDinoDash || this.isGirlSpeedBoost;
+            this.animPhase += dt * (boost ? 24 : 15);
+            const animRate = boost ? 0.055 : 0.1;
             if (this.runFrameTimer >= animRate) {
                 this.runFrameTimer = 0;
                 this.runFrame = this.runFrame === 0 ? 1 : 0;
@@ -126,6 +175,21 @@ export class RunnerEntity {
             Math.floor(this.width * shadowScale),
             6
         );
+
+        // 復甦無敵閃爍與光環
+        if (this.reviveInvulnTimer > 0) {
+            const blink = Math.floor(performance.now() * 0.02) % 2 === 0;
+            if (blink) ctx.globalAlpha = 0.72;
+            const ringPulse = Math.sin(performance.now() * 0.015) * 3;
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(
+                Math.floor(this.x - 6 - ringPulse),
+                Math.floor(this.y - 6 - ringPulse),
+                Math.floor(this.width + 12 + ringPulse * 2),
+                Math.floor(this.height + 12 + ringPulse * 2)
+            );
+        }
 
         // 無敵衝刺氣場
         if (this.isDinoDash) {
@@ -147,6 +211,22 @@ export class RunnerEntity {
             ctx.globalAlpha = 0.6;
         }
 
+        // 以腳底中心為基準進行流暢擠壓、微幅起伏與傾斜
+        const strideBob = (this.jumpCount === 0 && !this.isSliding) ? Math.sin(this.animPhase) * 1.8 : 0;
+        const pivotX = this.x + this.width / 2;
+        const pivotY = this.y + this.height;
+        ctx.translate(pivotX, pivotY + strideBob);
+        if (this.doubleJumpSpin > 0) {
+            ctx.translate(0, -this.height / 2);
+            ctx.rotate(this.doubleJumpSpin);
+            ctx.translate(0, this.height / 2);
+        } else {
+            ctx.rotate(this.leanAngle);
+        }
+        ctx.scale(this.scaleX, this.scaleY);
+        const drawOriginX = -this.width / 2;
+        const drawOriginY = -this.height;
+
         const isGirl = this.role === 'STUDENT' && this.gender === 'GIRL';
         const palette = this.role === 'TEACHER'
             ? TEACHER_PALETTE
@@ -154,12 +234,12 @@ export class RunnerEntity {
         let matrix;
         if (this.isDinoDash && this.role === 'STUDENT' && !isGirl) {
             matrix = this.runFrame === 0 ? STUDENT_DINO_1 : STUDENT_DINO_2;
-            drawPixelMatrix(ctx, matrix, palette, this.x, this.y + 2 * this.pixelSize, this.pixelSize);
+            drawPixelMatrix(ctx, matrix, palette, drawOriginX, drawOriginY + 2 * this.pixelSize, this.pixelSize);
         } else if (this.isSliding) {
             matrix = this.role === 'TEACHER'
                 ? TEACHER_SLIDE
                 : (isGirl ? GIRL_SLIDE : STUDENT_SLIDE);
-            drawPixelMatrix(ctx, matrix, palette, this.x, this.y - 4 * this.pixelSize, this.pixelSize);
+            drawPixelMatrix(ctx, matrix, palette, drawOriginX, drawOriginY - 4 * this.pixelSize, this.pixelSize);
         } else {
             if (this.role === 'TEACHER') {
                 matrix = this.runFrame === 0 ? TEACHER_RUN_1 : TEACHER_RUN_2;
@@ -168,7 +248,7 @@ export class RunnerEntity {
             } else {
                 matrix = this.runFrame === 0 ? STUDENT_RUN_1 : STUDENT_RUN_2;
             }
-            drawPixelMatrix(ctx, matrix, palette, this.x, this.y, this.pixelSize);
+            drawPixelMatrix(ctx, matrix, palette, drawOriginX, drawOriginY, this.pixelSize);
         }
 
         ctx.restore();

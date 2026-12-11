@@ -1,7 +1,9 @@
 export const GAME_STATE = Object.freeze({
     START: 'START',
+    STORY: 'STORY',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
+    REVIVING: 'REVIVING',
     GAMEOVER: 'GAMEOVER'
 });
 

@@ -35,6 +35,11 @@ export function createTimerState() {
 
         // 畫面與碰撞效果
         hitstopTimer: 0,
-        screenShakeTimer: 0
+        screenShakeTimer: 0,
+
+        // 復甦動畫與無敵時間
+        reviveAnimTimer: 0,
+        reviveInvulnTimer: 0,
+        dustSpawnTimer: 0
     };
 }
