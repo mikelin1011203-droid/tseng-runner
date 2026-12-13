@@ -2,6 +2,7 @@ export class SoundEngine {
     constructor() {
         this.ctx = null;
         this.muted = false;
+        this.adMuted = false;
     }
 
     init() {
@@ -10,8 +11,8 @@ export class SoundEngine {
             if (AudioCtx) this.ctx = new AudioCtx();
         }
 
-        if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume();
+        if (this.ctx && this.ctx.state === 'suspended' && !this.adMuted) {
+            this.ctx.resume().catch(() => {});
         }
     }
 
@@ -20,8 +21,30 @@ export class SoundEngine {
         return this.muted;
     }
 
+    setAdMuted(isMuted) {
+        this.adMuted = Boolean(isMuted);
+        if (!this.ctx) return;
+        if (this.adMuted && this.ctx.state === 'running') {
+            this.ctx.suspend().catch(() => {});
+        } else if (!this.adMuted && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+        }
+    }
+
+    suspend() {
+        if (this.ctx && this.ctx.state === 'running') {
+            this.ctx.suspend().catch(() => {});
+        }
+    }
+
+    resume() {
+        if (this.ctx && this.ctx.state === 'suspended' && !this.adMuted) {
+            this.ctx.resume().catch(() => {});
+        }
+    }
+
     playTone(freq, endFreq, duration, type = 'square', volume = 0.08) {
-        if (this.muted || !this.ctx) return;
+        if (this.muted || this.adMuted || !this.ctx) return;
 
         try {
             const osc = this.ctx.createOscillator();
@@ -127,5 +150,19 @@ export class SoundEngine {
 
     playCrash() {
         this.playTone(170, 55, 0.25, 'sawtooth', 0.12);
+    }
+
+    playRevive() {
+        const notes = [392, 523, 659, 784, 1046];
+        notes.forEach((n, idx) => {
+            setTimeout(
+                () => this.playTone(n, n * 1.06, 0.14, 'triangle', 0.10),
+                idx * 75
+            );
+        });
+    }
+
+    playCountdownTick(isFinal = false) {
+        this.playTone(isFinal ? 880 : 440, isFinal ? 1320 : 440, isFinal ? 0.2 : 0.09, 'square', 0.08);
     }
 }
