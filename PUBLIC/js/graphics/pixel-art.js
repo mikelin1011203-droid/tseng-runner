@@ -50,7 +50,3 @@ export function drawPixelMatrix(ctx, matrix, palette, x, y, pixelSize) {
 
     ctx.drawImage(cachedCanvas, Math.floor(x), Math.floor(y));
 }
-            }
-        }
-    }
-}
