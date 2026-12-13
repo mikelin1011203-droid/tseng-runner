@@ -2410,3 +2410,20 @@
 </body>
 
 </html>
+export function drawSpeedLines(ctx, width, height, color = 'rgba(255, 255, 255, 0.25)', count = 14) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    const now = performance.now() * 0.4;
+    for (let i = 0; i < count; i++) {
+        const y = ((i * 97) % Math.max(1, height));
+        const len = 60 + ((i * 53) % 120);
+        const x = width - ((now + i * 173) % (width + len));
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len, y);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+                          
