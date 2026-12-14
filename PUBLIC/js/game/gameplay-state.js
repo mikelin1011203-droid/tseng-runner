@@ -25,6 +25,7 @@ export function createGameplayState() {
         // 學生里程碑與防護
         highestMilestoneReached: 0,
         hasShield: false,
+        campusEscapedShown: false,
 
         // Fever Mode
         caffeine: 0,

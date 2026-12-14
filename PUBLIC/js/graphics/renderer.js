@@ -8,7 +8,7 @@ import {
     STUDENT_DINO_2
 } from './character-sprites.js';
 
-export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
+export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth, minTopY = 46) {
     if (!text) return;
     ctx.save();
     ctx.font = '900 13px "Noto Sans TC", sans-serif';
@@ -19,7 +19,7 @@ export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
 
     let boxX = Math.floor(targetX - boxW / 2);
     boxX = Math.max(10, Math.min(canvasWidth - boxW - 10, boxX));
-    const boxY = Math.max(46, Math.floor(targetY - boxH - 12));
+    const boxY = Math.max(minTopY, Math.floor(targetY - boxH - 12));
 
     ctx.fillStyle = '#090d16';
     ctx.fillRect(boxX + 3, boxY + 3, boxW, boxH);
@@ -46,13 +46,138 @@ export function drawSpeechBubble(ctx, text, targetX, targetY, canvasWidth) {
     ctx.restore();
 }
 
-export function drawBackground(ctx, width, height, groundY, bgScrollX) {
-    // 夜色牆面漸層
-    const wallGrad = ctx.createLinearGradient(0, 0, 0, groundY);
-    wallGrad.addColorStop(0, '#121828');
-    wallGrad.addColorStop(0.65, '#192238');
-    wallGrad.addColorStop(1, '#141b2e');
-    ctx.fillStyle = wallGrad;
+let cachedWallCtx = null;
+let cachedWallGroundY = -1;
+let cachedWallTheme = '';
+let cachedWallGrad = null;
+
+function drawStreetBackground(ctx, width, height, groundY, bgScrollX) {
+    if (cachedWallCtx !== ctx || cachedWallGroundY !== groundY || cachedWallTheme !== 'STREET' || !cachedWallGrad) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0, '#090d1c');
+        skyGrad.addColorStop(0.55, '#131d3b');
+        skyGrad.addColorStop(1, '#1e294a');
+        cachedWallCtx = ctx;
+        cachedWallGroundY = groundY;
+        cachedWallTheme = 'STREET';
+        cachedWallGrad = skyGrad;
+    }
+    ctx.fillStyle = cachedWallGrad;
+    ctx.fillRect(0, 0, width, groundY);
+
+    // 星空與明月
+    const moonX = ((width * 0.8 - bgScrollX * 0.03) % (width + 160) + (width + 160)) % (width + 160) - 80;
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
+    ctx.fillRect(Math.floor(moonX - 18), 34, 62, 62);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(Math.floor(moonX - 4), 48, 34, 34);
+
+    const now = performance.now();
+    for (let i = 0; i < 18; i++) {
+        const sx = ((i * 97 - Math.floor(bgScrollX * 0.05)) % (width + 40) + (width + 40)) % (width + 40) - 20;
+        const sy = 18 + ((i * 43) % Math.max(40, Math.floor(groundY * 0.42)));
+        const tw = Math.sin(now * 0.004 + i) > 0.2 ? 0.85 : 0.3;
+        ctx.fillStyle = `rgba(226, 232, 240, ${tw})`;
+        ctx.fillRect(Math.floor(sx), sy, i % 3 === 0 ? 4 : 3, i % 3 === 0 ? 4 : 3);
+    }
+
+    // 遠景城市大樓剪影 (0.22x 視差)
+    const skySpacing = 180;
+    const skyOffset = -(bgScrollX * 0.22) % skySpacing;
+    for (let x = skyOffset - skySpacing; x < width + skySpacing; x += skySpacing) {
+        const bx = Math.floor(x);
+        const h1 = 92 + ((Math.abs(Math.floor(x + bgScrollX * 0.22)) * 13) % 40);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(bx + 8, groundY - 120, 68, 120);
+        ctx.fillStyle = '#172554';
+        ctx.fillRect(bx + 86, groundY - Math.min(groundY - 30, h1), 78, Math.min(groundY - 30, h1));
+
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+        for (let wy = groundY - 104; wy < groundY - 26; wy += 20) {
+            ctx.fillRect(bx + 18, wy, 10, 10);
+            ctx.fillRect(bx + 44, wy, 10, 10);
+        }
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+        for (let wy = groundY - 84; wy < groundY - 24; wy += 18) {
+            ctx.fillRect(bx + 98, wy, 12, 8);
+            ctx.fillRect(bx + 124, wy, 12, 8);
+        }
+    }
+
+    // 近景大街店面、招牌與暖色路燈 (0.65x 視差)
+    const streetSpacing = 260;
+    const streetOffset = -(bgScrollX * 0.65) % streetSpacing;
+    for (let x = streetOffset - streetSpacing; x < width + streetSpacing; x += streetSpacing) {
+        const sx = Math.floor(x);
+        // 街邊商店與霓虹燈牌
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(sx + 24, groundY - 76, 118, 76);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(sx + 34, groundY - 52, 98, 40);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+        ctx.fillRect(sx + 38, groundY - 48, 90, 32);
+        // 店家像素霓虹看板 (粉色 / 翠綠交替)
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(sx + 40, groundY - 88, 84, 14);
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillRect(sx + 46, groundY - 84, 72, 6);
+
+        // 街道路燈與暖黃光暈
+        const poleX = sx + 196;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(poleX, groundY - 146, 6, 146);
+        ctx.fillRect(poleX - 18, groundY - 146, 24, 6);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(poleX - 18, groundY - 140, 14, 6);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.11)';
+        ctx.beginPath();
+        ctx.moveTo(poleX - 18, groundY - 134);
+        ctx.lineTo(poleX - 4, groundY - 134);
+        ctx.lineTo(poleX + 26, groundY);
+        ctx.lineTo(poleX - 48, groundY);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // 人行道緣石與深夜大街柏油路面
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, groundY - 10, width, 10);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(0, groundY - 10, width, 3);
+
+    ctx.fillStyle = '#181e2c';
+    ctx.fillRect(0, groundY, width, height - groundY);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, groundY, width, 4);
+
+    // 馬路黃色虛線標線
+    const dashSpan = 96;
+    const dashOffset = -(bgScrollX % dashSpan);
+    ctx.fillStyle = '#facc15';
+    const laneY = Math.min(height - 14, groundY + Math.max(20, Math.floor((height - groundY) * 0.45)));
+    for (let dx = dashOffset - dashSpan; dx < width + dashSpan; dx += dashSpan) {
+        ctx.fillRect(Math.floor(dx), laneY, 48, 5);
+    }
+}
+
+export function drawBackground(ctx, width, height, groundY, bgScrollX, sceneTheme = 'CORRIDOR') {
+    if (sceneTheme === 'STREET') {
+        drawStreetBackground(ctx, width, height, groundY, bgScrollX);
+        return;
+    }
+
+    // 夜色牆面漸層 (依 groundY 快取，避免每幀重複配置漸層物件)
+    if (cachedWallCtx !== ctx || cachedWallGroundY !== groundY || cachedWallTheme !== 'CORRIDOR' || !cachedWallGrad) {
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        wallGrad.addColorStop(0, '#121828');
+        wallGrad.addColorStop(0.65, '#192238');
+        wallGrad.addColorStop(1, '#141b2e');
+        cachedWallCtx = ctx;
+        cachedWallGroundY = groundY;
+        cachedWallTheme = 'CORRIDOR';
+        cachedWallGrad = wallGrad;
+    }
+    ctx.fillStyle = cachedWallGrad;
     ctx.fillRect(0, 0, width, groundY);
 
     // 遠景星空與月亮視差層 (0.15x)
@@ -245,7 +370,7 @@ export function drawShockwave(ctx, shockwaveX, groundY) {
     ctx.restore();
 }
 
-const AFTERIMAGE_GIRL_PALETTE = Object.freeze({
+export const AFTERIMAGE_GIRL_PALETTE = Object.freeze({
     K: '#831843',
     H: '#db2777',
     A: '#f472b6',
@@ -258,7 +383,7 @@ const AFTERIMAGE_GIRL_PALETTE = Object.freeze({
     R: '#fb7185'
 });
 
-const AFTERIMAGE_DINO_PALETTE = Object.freeze({
+export const AFTERIMAGE_DINO_PALETTE = Object.freeze({
     K: '#14532d',
     H: '#22c55e',
     S: '#86efac',
@@ -352,7 +477,8 @@ export function renderGameFrame(ctx, frame) {
         floatingTexts,
         speedLinesAlpha = 0,
         speedLinesColor = 'rgba(250, 204, 21, 0.35)',
-        reviveBeamProgress = 0
+        reviveBeamProgress = 0,
+        sceneTheme = 'CORRIDOR'
     } = frame;
 
     ctx.save();
@@ -365,7 +491,7 @@ export function renderGameFrame(ctx, frame) {
 
     ctx.clearRect(-20, -20, width + 40, height + 40);
 
-    drawBackground(ctx, width, height, groundY, bgScrollX);
+    drawBackground(ctx, width, height, groundY, bgScrollX, sceneTheme);
     drawSpeedLines(ctx, width, height, speedLinesAlpha, speedLinesColor);
 
     for (const item of collectibles) {

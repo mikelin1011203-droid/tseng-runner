@@ -233,7 +233,7 @@
         <div id="story-screen"
             class="hidden absolute inset-0 flex flex-col justify-between p-2.5 sm:p-4 z-30 pointer-events-none">
             <!-- 頂部電影黑邊標題列 -->
-            <div class="w-full flex items-center justify-between gap-2 pointer-events-auto">
+            <div id="story-top-bar" class="w-full flex items-center justify-between gap-2 pointer-events-auto">
                 <div class="flex items-center gap-2 min-w-0">
                     <span id="story-chapter-badge"
                         class="px-2 py-0.5 rounded border text-[10px] font-black text-amber-300 border-amber-400/60 bg-amber-950/60 whitespace-nowrap">
@@ -256,7 +256,7 @@
             </div>
 
             <!-- 底部電影字幕對話欄 -->
-            <div class="w-full max-w-2xl mx-auto pointer-events-auto">
+            <div id="story-dialogue-box" class="w-full max-w-2xl mx-auto pointer-events-auto">
                 <div class="bg-[#101524]/95 border-2 border-amber-400/80 rounded p-2.5 sm:p-3 pixel-box flex items-center gap-3">
                     <div id="story-portrait" class="story-portrait-frame anim-gentle-bob"></div>
                     <div class="min-w-0 flex-1 text-left">
@@ -420,6 +420,10 @@
                         回主頁
                     </button>
                 </div>
+                <button id="replay-ending-btn" type="button"
+                    class="mt-2 px-3 py-1 bg-[#28314d] hover:bg-[#344063] text-amber-200 rounded border-2 border-zinc-950 font-black text-[11px] cursor-pointer">
+                    🎬 重播結局動畫
+                </button>
             </div>
         </div>
 
@@ -468,13 +472,81 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, addDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // 雲端排行榜同步初始化 (使用官方 SDK 即時高速監聽)
+        // 雲端排行榜同步初始化 (延遲按需連線 + 離線暫存重試，避免開局下載大量資料造成卡頓)
         let auth = null;
         let db = null;
         let currentUser = null;
         let cloudRecords = [];
+        let hasFetchedCloudOnce = false;
         let unsubscribeLeaderboard = null;
+        let cloudInitPromise = null;
+        let cloudFetchPromise = null;
+        const PENDING_CLOUD_KEY = 'tseng_runner_pending_cloud';
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'tseng-runner';
+
+        function readPendingUploads() {
+            try {
+                const raw = window.localStorage.getItem(PENDING_CLOUD_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function writePendingUploads(list) {
+            try {
+                window.localStorage.setItem(PENDING_CLOUD_KEY, JSON.stringify(list.slice(-30)));
+            } catch (e) {
+                // 忽略隱私模式儲存失敗
+            }
+        }
+
+        function enqueuePendingUpload(record) {
+            const list = readPendingUploads();
+            const exists = list.some((item) => item && item.clientRecordId === record.clientRecordId);
+            if (!exists) {
+                list.push(record);
+                writePendingUploads(list);
+            }
+        }
+
+        function removePendingUpload(clientRecordId) {
+            const list = readPendingUploads().filter((item) => item && item.clientRecordId !== clientRecordId);
+            writePendingUploads(list);
+        }
+
+        function upsertCloudRecord(entry) {
+            if (!entry) return;
+            const key = entry.clientRecordId || entry.id;
+            const idx = key ? cloudRecords.findIndex((r) => (r.clientRecordId || r.id) === key) : -1;
+            if (idx !== -1) {
+                cloudRecords[idx] = { ...cloudRecords[idx], ...entry };
+            } else {
+                cloudRecords.push(entry);
+            }
+        }
+
+        function buildCloudPayload(record, uid) {
+            const safeName = String(record.name || '無名玩家').trim().slice(0, 20) || '無名玩家';
+            const safeClientId = String(record.clientRecordId || `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`).slice(0, 64);
+            const safeMode = record.mode === 'STUDENT' ? 'STUDENT' : 'TEACHER';
+            const safeGender = record.gender === 'GIRL' ? 'GIRL' : 'BOY';
+            const safeProgress = Math.max(0, Math.min(1000000, Math.floor(Number(record.progress) || 0)));
+            const safeDistance = Math.max(0, Math.min(1000000, Math.floor(Number(record.distance) || 0)));
+            const safeCreatedAt = Math.max(1, Math.floor(Number(record.createdAt) || Date.now()));
+            return {
+                clientRecordId: safeClientId,
+                name: safeName,
+                mode: safeMode,
+                gender: safeGender,
+                isVictory: Boolean(record.isVictory),
+                progress: safeProgress,
+                distance: safeDistance,
+                uid: String(uid || ''),
+                createdAt: safeCreatedAt
+            };
+        }
 
         function setCloudStatus(msg, isError = false) {
             const textEl = document.getElementById('cloud-status-text');
@@ -506,12 +578,18 @@
             ? JSON.parse(__firebase_config)
             : defaultFirebaseConfig;
 
-        function startRealtimeListener() {
-            if (!db) return;
+        function stopRealtimeListener() {
             if (unsubscribeLeaderboard) {
                 unsubscribeLeaderboard();
                 unsubscribeLeaderboard = null;
             }
+        }
+
+        async function startRealtimeListener() {
+            const ready = await initLeaderboardCloud();
+            if (!ready || !db) return;
+            if (unsubscribeLeaderboard) return;
+
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
             unsubscribeLeaderboard = onSnapshot(
                 colRef,
@@ -521,78 +599,138 @@
                         docs.push({ id: docSnap.id, ...docSnap.data() });
                     });
                     cloudRecords = docs;
+                    hasFetchedCloudOnce = true;
                     setCloudStatus(`🟢 雲端即時已連線 (共 ${docs.length} 筆全班戰績)`, false);
                     if (window.refreshLeaderboardUI) {
                         window.refreshLeaderboardUI();
                     }
                 },
                 (err) => {
+                    stopRealtimeListener();
                     setCloudStatus(`❌ 雲端連線異常 (${err.message || err.code || '權限或網路異常'})`, true);
                 }
             );
         }
 
-        async function fetchCloudRecordsSdk() {
-            if (!db) return;
-            try {
-                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
-                const snap = await getDocs(colRef);
-                const docs = [];
-                snap.forEach((docSnap) => {
-                    docs.push({ id: docSnap.id, ...docSnap.data() });
-                });
-                cloudRecords = docs;
-                setCloudStatus(`🟢 雲端即時已連線 (共 ${docs.length} 筆全班戰績)`, false);
-                if (window.refreshLeaderboardUI) {
-                    window.refreshLeaderboardUI();
+        async function fetchCloudRecordsSdk(force = false) {
+            if (!force && cloudFetchPromise) return cloudFetchPromise;
+            cloudFetchPromise = (async () => {
+                const ready = await initLeaderboardCloud();
+                if (!ready || !db) return cloudRecords;
+                try {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                    const snap = await getDocs(colRef);
+                    const docs = [];
+                    snap.forEach((docSnap) => {
+                        docs.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    cloudRecords = docs;
+                    hasFetchedCloudOnce = true;
+                    setCloudStatus(`🟢 雲端即時已連線 (共 ${docs.length} 筆全班戰績)`, false);
+                    if (window.refreshLeaderboardUI) {
+                        window.refreshLeaderboardUI();
+                    }
+                } catch (err) {
+                    setCloudStatus(`❌ 雲端讀取失敗 (${err.message || err.code || '權限或網路異常'})`, true);
                 }
-            } catch (err) {
-                setCloudStatus(`❌ 雲端讀取失敗 (${err.message || err.code || '權限或網路異常'})`, true);
-            }
+                return cloudRecords;
+            })().finally(() => {
+                cloudFetchPromise = null;
+            });
+            return cloudFetchPromise;
         }
 
         let firebaseAppInstance = null;
 
-        async function initLeaderboardCloud() {
-            setCloudStatus('⏳ 正在建立高速雲端連線...', false);
-            try {
-                if (!firebaseAppInstance) {
-                    firebaseAppInstance = initializeApp(activeConfig);
-                }
-                auth = getAuth(firebaseAppInstance);
-                db = getFirestore(firebaseAppInstance, 'default');
+        async function initLeaderboardCloud({ silent = false } = {}) {
+            if (db && currentUser) return true;
+            if (cloudInitPromise) return cloudInitPromise;
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
+            if (!silent) {
+                setCloudStatus('⏳ 正在建立雲端連線...', false);
+            }
+            cloudInitPromise = (async () => {
+                try {
+                    if (!firebaseAppInstance) {
+                        firebaseAppInstance = initializeApp(activeConfig);
+                    }
+                    if (!auth) auth = getAuth(firebaseAppInstance);
+                    if (!db) db = getFirestore(firebaseAppInstance, 'default');
+
+                    if (!auth.currentUser) {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    }
+                    currentUser = auth.currentUser;
+                    if (!currentUser) {
+                        throw new Error('匿名驗證尚未完成');
+                    }
+                    if (!silent) {
+                        setCloudStatus(
+                            hasFetchedCloudOnce
+                                ? `🟢 雲端即時已連線 (共 ${cloudRecords.length} 筆全班戰績)`
+                                : '🟢 雲端驗證已就緒',
+                            false
+                        );
+                    }
+                    return true;
+                } catch (err) {
+                    cloudInitPromise = null;
+                    if (!silent) {
+                        setCloudStatus(`❌ 雲端初始化失敗 (${err.message || '請檢查網路'})`, true);
+                    }
+                    return false;
                 }
-                currentUser = auth.currentUser;
-                startRealtimeListener();
-            } catch (err) {
-                setCloudStatus(`❌ 雲端初始化失敗 (${err.message || '請檢查網路'})`, true);
+            })();
+
+            const ok = await cloudInitPromise;
+            if (ok) {
+                flushPendingCloudUploads();
+            }
+            return ok;
+        }
+
+        async function flushPendingCloudUploads() {
+            const pending = readPendingUploads();
+            if (!pending.length || !db || !currentUser) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+            for (const rec of pending) {
+                try {
+                    const payload = buildCloudPayload(rec, currentUser.uid);
+                    const docRef = await addDoc(colRef, payload);
+                    upsertCloudRecord({ id: docRef.id, ...payload });
+                    removePendingUpload(payload.clientRecordId);
+                } catch (e) {
+                    break;
+                }
             }
         }
 
         window.saveScoreToCloud = async function (record) {
-            if (!db) await initLeaderboardCloud();
-            if (!db || !currentUser) return null;
+            const ready = await initLeaderboardCloud();
+            if (!ready || !db || !currentUser) {
+                enqueuePendingUpload(record);
+                return null;
+            }
 
+            const payload = buildCloudPayload(record, currentUser.uid);
             try {
                 const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
-                const docRef = await addDoc(colRef, {
-                    clientRecordId: String(record.clientRecordId || ''),
-                    name: String(record.name || '無名玩家'),
-                    mode: String(record.mode || 'TEACHER'),
-                    gender: String(record.gender || 'BOY'),
-                    isVictory: Boolean(record.isVictory),
-                    progress: Math.floor(record.progress || 0),
-                    distance: Math.floor(record.distance || 0),
-                    uid: String(currentUser.uid || 'guest'),
-                    createdAt: Date.now()
-                });
+                const docRef = await addDoc(colRef, payload);
+                upsertCloudRecord({ id: docRef.id, ...payload });
+                removePendingUpload(payload.clientRecordId);
+                if (hasFetchedCloudOnce) {
+                    setCloudStatus(`🟢 雲端即時已連線 (共 ${cloudRecords.length} 筆全班戰績)`, false);
+                }
+                if (window.refreshLeaderboardUI) {
+                    window.refreshLeaderboardUI();
+                }
                 return docRef.id;
             } catch (e) {
+                enqueuePendingUpload(record);
                 setCloudStatus(`❌ 戰績上傳失敗 (${e.message || e.code || '權限不足'})`, true);
                 return null;
             }
@@ -602,9 +740,24 @@
             return cloudRecords;
         };
 
-        window.refreshCloudNow = fetchCloudRecordsSdk;
-        window.retryCloudConnect = initLeaderboardCloud;
-        initLeaderboardCloud();
+        window.ensureCloudRecordsLoaded = async function () {
+            if (hasFetchedCloudOnce && cloudRecords.length > 0) return cloudRecords;
+            return fetchCloudRecordsSdk(false);
+        };
+
+        window.startLeaderboardRealtime = startRealtimeListener;
+        window.stopLeaderboardRealtime = stopRealtimeListener;
+        window.refreshCloudNow = () => fetchCloudRecordsSdk(true);
+        window.retryCloudConnect = async () => {
+            cloudInitPromise = null;
+            await initLeaderboardCloud();
+            await startRealtimeListener();
+        };
+
+        // 在首幀渲染完成後於背景靜默預熱驗證，不於開局下載全部排行榜文件
+        setTimeout(() => {
+            initLeaderboardCloud({ silent: true });
+        }, 1200);
     </script>
 
     <script type="module">
@@ -614,7 +767,36 @@
         import { Collectible } from './js/entities/collectible.js';
         import { GAME_STATE, createGameSession } from './js/game/game-state.js';
         import { checkAABB } from './js/game/collision.js';
-        import { renderGameFrame } from './js/graphics/renderer.js';
+        import {
+            renderGameFrame,
+            AFTERIMAGE_GIRL_PALETTE,
+            AFTERIMAGE_DINO_PALETTE
+        } from './js/graphics/renderer.js';
+        import { prewarmPixelMatrices } from './js/graphics/pixel-art.js';
+        import {
+            TEACHER_PALETTE,
+            TEACHER_RUN_1,
+            TEACHER_RUN_2,
+            TEACHER_SLIDE,
+            STUDENT_PALETTE,
+            STUDENT_RUN_1,
+            STUDENT_RUN_2,
+            STUDENT_SLIDE,
+            GIRL_STUDENT_PALETTE,
+            GIRL_RUN_1,
+            GIRL_RUN_2,
+            GIRL_SLIDE,
+            STUDENT_DINO_1,
+            STUDENT_DINO_2
+        } from './js/graphics/character-sprites.js';
+        import {
+            OBSTACLE_PALETTE,
+            PIXEL_BAG,
+            PIXEL_DESK,
+            PIXEL_PAPERS,
+            PIXEL_PLANE,
+            PIXEL_LIGHTNING
+        } from './js/graphics/object-sprites.js';
         import { createRuntimeState } from './js/game/runtime-state.js';
         import { createTimerState } from './js/game/timer-state.js';
         import { createGameplayState } from './js/game/gameplay-state.js';
@@ -625,11 +807,45 @@
         import { initializeMenuControls } from './js/ui/menu-controls.js';
         import { initializeLeaderboardControls } from './js/ui/leaderboard-controls.js';
         import { createCrazyGamesBridge } from './js/platform/crazygames-sdk.js';
-        import { getStoryForSession } from './js/data/stories.js';
+        import {
+            getStoryForSession,
+            getEndingStoryKey,
+            getEndingStoryForSession
+        } from './js/data/stories.js';
         import { createStoryPlayer } from './js/graphics/story-cutscene.js';
 
         const sfx = new SoundEngine();
         const storyPlayer = createStoryPlayer();
+        const LOCAL_RECORDS_KEY = 'tseng_runner_local_records';
+
+        let spritesPrewarmed = false;
+        function prewarmAllSprites() {
+            if (spritesPrewarmed) return;
+            spritesPrewarmed = true;
+            prewarmPixelMatrices([
+                { matrix: TEACHER_RUN_1, palette: TEACHER_PALETTE, pixelSize: 3 },
+                { matrix: TEACHER_RUN_2, palette: TEACHER_PALETTE, pixelSize: 3 },
+                { matrix: TEACHER_SLIDE, palette: TEACHER_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_RUN_1, palette: STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_RUN_2, palette: STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_SLIDE, palette: STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: GIRL_RUN_1, palette: GIRL_STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: GIRL_RUN_2, palette: GIRL_STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: GIRL_SLIDE, palette: GIRL_STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_DINO_1, palette: STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_DINO_2, palette: STUDENT_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_DINO_1, palette: AFTERIMAGE_DINO_PALETTE, pixelSize: 3 },
+                { matrix: STUDENT_DINO_2, palette: AFTERIMAGE_DINO_PALETTE, pixelSize: 3 },
+                { matrix: GIRL_RUN_1, palette: AFTERIMAGE_GIRL_PALETTE, pixelSize: 3 },
+                { matrix: GIRL_RUN_2, palette: AFTERIMAGE_GIRL_PALETTE, pixelSize: 3 },
+                { matrix: GIRL_SLIDE, palette: AFTERIMAGE_GIRL_PALETTE, pixelSize: 3 },
+                { matrix: PIXEL_BAG, palette: OBSTACLE_PALETTE, pixelSize: 3 },
+                { matrix: PIXEL_DESK, palette: OBSTACLE_PALETTE, pixelSize: 3 },
+                { matrix: PIXEL_PAPERS, palette: OBSTACLE_PALETTE, pixelSize: 3 },
+                { matrix: PIXEL_PLANE, palette: OBSTACLE_PALETTE, pixelSize: 3 },
+                { matrix: PIXEL_LIGHTNING, palette: OBSTACLE_PALETTE, pixelSize: 3 }
+            ]);
+        }
 
         function showToast(msg, durationMs = 2600) {
             const toastEl = document.getElementById('toast-banner');
@@ -720,11 +936,17 @@
 
         function resizeCanvas() {
             const rect = canvas.parentElement.getBoundingClientRect();
-            visualState.width = Math.max(320, Math.floor(rect.width));
-            visualState.height = Math.max(240, Math.floor(rect.height));
-            canvas.width = visualState.width;
-            canvas.height = visualState.height;
-            ctx.imageSmoothingEnabled = false;
+            const nextWidth = Math.max(320, Math.floor(rect.width));
+            const nextHeight = Math.max(240, Math.floor(rect.height));
+            const sizeChanged = canvas.width !== nextWidth || canvas.height !== nextHeight;
+
+            visualState.width = nextWidth;
+            visualState.height = nextHeight;
+            if (sizeChanged) {
+                canvas.width = nextWidth;
+                canvas.height = nextHeight;
+                ctx.imageSmoothingEnabled = false;
+            }
 
             visualState.groundY = Math.floor(visualState.height - 72);
             if (runtimeState.player) {
@@ -742,6 +964,10 @@
             if (runtimeState.demoStudent) {
                 runtimeState.demoStudent.groundY = visualState.groundY;
                 runtimeState.demoStudent.y = visualState.groundY - runtimeState.demoStudent.height;
+            }
+
+            if (gameSession.status === GAME_STATE.STORY) {
+                refreshStoryLayoutMetrics();
             }
 
             if (!appState.rotateDismissed && visualState.height > visualState.width && gameSession.status === GAME_STATE.PLAYING) {
@@ -853,6 +1079,20 @@
         let storyLaunchAfter = true;
         let storyTypingDone = false;
         let storyFullCaption = '';
+        let activeStorySession = null;
+        let lastEndingContext = null;
+        let storyLayoutCache = { topSafeY: 56, bottomSafeH: 132 };
+
+        function refreshStoryLayoutMetrics() {
+            const topBarEl = document.getElementById('story-top-bar');
+            const dialogueBoxEl = document.getElementById('story-dialogue-box');
+            const topH = topBarEl ? topBarEl.getBoundingClientRect().height : 36;
+            const bottomH = dialogueBoxEl ? dialogueBoxEl.getBoundingClientRect().height : 104;
+            storyLayoutCache = {
+                topSafeY: Math.max(48, Math.ceil(topH) + 18),
+                bottomSafeH: Math.max(120, Math.ceil(bottomH) + 26)
+            };
+        }
 
         function finishStoryTyping() {
             if (storyTypeTimer) {
@@ -871,6 +1111,8 @@
             else if (sfxCue === 'rage') sfx.playRageWarning();
             else if (sfxCue === 'collect') sfx.playCollect();
             else if (sfxCue === 'fever') sfx.playFever();
+            else if (sfxCue === 'victory') sfx.playVictory();
+            else if (sfxCue === 'crash') sfx.playCrash();
         }
 
         function applyStorySceneUI(sceneIdx, scene, totalScenes) {
@@ -878,14 +1120,27 @@
             const speakerEl = document.getElementById('story-speaker');
             const bodyEl = document.getElementById('story-body');
             const nextBtn = document.getElementById('story-start-btn');
+            const portraitEl = document.getElementById('story-portrait');
+            const story = activeStorySession ? activeStorySession.story : null;
 
             if (indicatorEl) indicatorEl.textContent = `SCENE ${sceneIdx + 1}/${totalScenes}`;
             if (speakerEl) speakerEl.textContent = scene.speaker;
+            if (portraitEl && story) {
+                const role = scene.speakerRole || story.actorRole;
+                const gender = scene.speakerGender || story.actorGender;
+                portraitEl.innerHTML = getStoryPortraitSvg(role, gender);
+            }
             if (nextBtn) {
                 const isLast = sceneIdx + 1 >= totalScenes;
-                nextBtn.textContent = isLast
-                    ? (storyLaunchAfter ? '立即開跑 ▶' : '觀看結束 ✓')
-                    : '下一幕 ▶';
+                if (!isLast) {
+                    nextBtn.textContent = '下一幕 ▶';
+                } else if (activeStorySession && activeStorySession.type === 'ENDING') {
+                    nextBtn.textContent = '查看結算 ✓';
+                } else if (activeStorySession && activeStorySession.type === 'CAMPUS_ESCAPE') {
+                    nextBtn.textContent = '繼續狂奔 ▶';
+                } else {
+                    nextBtn.textContent = storyLaunchAfter ? '立即開跑 ▶' : '觀看結束 ✓';
+                }
             }
 
             playSceneCueSound(scene.sfx);
@@ -908,15 +1163,14 @@
             }, 24);
         }
 
-        function openStoryCutscene({ launchAfter = true } = {}) {
+        function beginStoryCutscene({ type, story, storyKey, launchAfter = false, pendingMeters = 0 }) {
             sfx.init();
             sfx.resume();
             resizeCanvas();
             storyLaunchAfter = launchAfter;
+            activeStorySession = { type, story, storyKey, launchAfter, pendingMeters };
             gameSession.status = GAME_STATE.STORY;
 
-            const story = getStoryForSession(gameSession.mode, gameSession.studentGender);
-            const storyKey = getStoryKey(gameSession.mode, gameSession.studentGender);
             const chapterBadge = document.getElementById('story-chapter-badge');
             const titleEl = document.getElementById('story-title');
             const portraitEl = document.getElementById('story-portrait');
@@ -928,14 +1182,56 @@
             }
             if (titleEl) titleEl.textContent = story.title;
             if (portraitEl) portraitEl.innerHTML = getStoryPortraitSvg(story.actorRole, story.actorGender);
-            if (skipBtn) skipBtn.textContent = launchAfter ? '跳過動畫 >>' : '回主選單';
-
-            storyPlayer.start(story, storyKey, visualState.width, visualState.groundY);
-            applyStorySceneUI(0, story.scenes[0], story.scenes.length);
+            if (skipBtn) {
+                if (type === 'ENDING') skipBtn.textContent = '查看結算 >>';
+                else if (type === 'CAMPUS_ESCAPE') skipBtn.textContent = '繼續奔跑 >>';
+                else skipBtn.textContent = launchAfter ? '跳過動畫 >>' : '回主選單';
+            }
 
             startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
             storyScreen.classList.remove('hidden');
+            refreshStoryLayoutMetrics();
+
+            storyPlayer.start(story, storyKey, visualState.width, visualState.height, visualState.groundY, storyLayoutCache);
+            applyStorySceneUI(0, story.scenes[0], story.scenes.length);
             appState.lastTime = performance.now();
+        }
+
+        function openStoryCutscene({ launchAfter = true } = {}) {
+            const story = getStoryForSession(gameSession.mode, gameSession.studentGender);
+            const storyKey = getStoryKey(gameSession.mode, gameSession.studentGender);
+            beginStoryCutscene({ type: 'OPENING', story, storyKey, launchAfter });
+        }
+
+        function openEndingCutscene({ mode, gender, isVictory, finalMeters }) {
+            const story = getEndingStoryForSession(mode, gender, isVictory, finalMeters);
+            const storyKey = getEndingStoryKey(mode, gender, isVictory, finalMeters);
+            beginStoryCutscene({
+                type: 'ENDING',
+                story,
+                storyKey,
+                launchAfter: false,
+                pendingMeters: finalMeters
+            });
+        }
+
+        function openCampusEscapeCutscene(mode, gender) {
+            cgBridge.gameplayStop();
+            hud.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            escapeBanner.classList.add('hidden');
+            teacherRageBanner.classList.add('hidden');
+            teacherCatchBanner.classList.add('hidden');
+
+            const story = getEndingStoryForSession(mode, gender, true, 1000);
+            const storyKey = getEndingStoryKey(mode, gender, true, 1000);
+            beginStoryCutscene({
+                type: 'CAMPUS_ESCAPE',
+                story,
+                storyKey,
+                launchAfter: false
+            });
         }
 
         function advanceOrFinishStory() {
@@ -943,20 +1239,74 @@
                 finishStoryTyping();
                 return;
             }
-            const story = getStoryForSession(gameSession.mode, gameSession.studentGender);
+            if (!activeStorySession) return;
+            const { story } = activeStorySession;
             storyPlayer.nextScene(
                 visualState.width,
+                visualState.height,
                 visualState.groundY,
+                storyLayoutCache,
                 (nextIdx, nextScene) => applyStorySceneUI(nextIdx, nextScene, story.scenes.length),
                 () => closeStoryAndProceed(storyLaunchAfter)
             );
         }
 
+        function revealGameOverPanel(finalMeters) {
+            gameSession.status = GAME_STATE.GAMEOVER;
+            gameoverScreen.classList.remove('hidden');
+            animateCountUp(document.getElementById('final-score'), finalMeters, 520);
+            animateCountUp(document.getElementById('best-score'), appState.bestScore, 520);
+            const rankPosEl = document.getElementById('gameover-rank-pos');
+            if (rankPosEl) {
+                const sorted = getMergedSortedRecords(gameSession.mode);
+                const myIdx = sorted.findIndex((r) => r.clientRecordId === appState.latestRecordId);
+                if (myIdx !== -1) {
+                    rankPosEl.textContent = `目前排名：第 ${myIdx + 1} 名 / 共 ${sorted.length} 筆`;
+                }
+            }
+        }
+
         function closeStoryAndProceed(forceLaunch = false) {
             finishStoryTyping();
+            const sessionInfo = activeStorySession;
+            storyScreen.classList.add('hidden');
+
+            if (sessionInfo && sessionInfo.type === 'ENDING') {
+                activeStorySession = null;
+                revealGameOverPanel(sessionInfo.pendingMeters);
+                return;
+            }
+
+            if (sessionInfo && sessionInfo.type === 'CAMPUS_ESCAPE') {
+                activeStorySession = null;
+                if (runtimeState.player) {
+                    runtimeState.obstacles = runtimeState.obstacles.filter(
+                        (obs) => obs.x > runtimeState.player.x + 260
+                    );
+                    runtimeState.player.reviveInvulnTimer = Math.max(runtimeState.player.reviveInvulnTimer, 1.8);
+                }
+                gameplayState.chaseGap = Math.max(gameplayState.chaseGap, 44);
+                gameplayState.teacherRage = 0;
+                gameplayState.isTeacherRaging = false;
+                timerState.teacherRageTimer = 0;
+                gameplayState.ragePreWarned = false;
+                if (runtimeState.npc) runtimeState.npc.isAngryAura = false;
+                scoreDisplay.textContent = Math.floor(gameplayState.distance);
+                hudModeBadge.textContent = '大街狂奔';
+                escapeTimerText.textContent = '🌃 衝出校園進入大街！獲得無敵防護盾，繼續衝刺！';
+                escapeBanner.classList.remove('hidden');
+                timerState.milestoneBannerTimer = 3.5;
+                hud.classList.remove('hidden');
+                touchControls.classList.remove('hidden');
+                gameSession.status = GAME_STATE.PLAYING;
+                appState.lastTime = performance.now();
+                cgBridge.gameplayStart();
+                return;
+            }
+
+            activeStorySession = null;
             const key = getStoryKey(gameSession.mode, gameSession.studentGender);
             cgBridge.setDataItem(`seen_story_${key}`, '1');
-            storyScreen.classList.add('hidden');
 
             if (storyLaunchAfter || forceLaunch) {
                 launchGameplay();
@@ -1071,6 +1421,7 @@
             timerState.milestoneBannerTimer = 0;
             gameplayState.highestMilestoneReached = 0;
             gameplayState.hasShield = false;
+            gameplayState.campusEscapedShown = false;
             gameplayState.caffeine = 0;
             gameplayState.isFeverMode = false;
             timerState.feverTimer = 0;
@@ -1147,16 +1498,54 @@
             cgBridge.gameplayStart();
         }
 
+        function loadLocalRecords() {
+            try {
+                const raw = window.localStorage.getItem(LOCAL_RECORDS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveLocalRecords(list) {
+            try {
+                window.localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(list.slice(-50)));
+            } catch (e) {
+                // 忽略隱私模式儲存限制
+            }
+        }
+
+        function normalizeRecord(rec) {
+            if (!rec || typeof rec !== 'object') return null;
+            const mode = rec.mode === 'TEACHER' || rec.mode === 'STUDENT' ? rec.mode : 'STUDENT';
+            const distance = Number(rec.distance ?? rec.score ?? 0) || 0;
+            const progress = Number(rec.progress ?? 0) || 0;
+            return {
+                ...rec,
+                mode,
+                gender: rec.gender === 'GIRL' ? 'GIRL' : 'BOY',
+                isVictory: Boolean(rec.isVictory),
+                progress,
+                distance,
+                name: String(rec.name || '無名玩家')
+            };
+        }
+
         function getMergedSortedRecords(mode) {
             const cloudList = (typeof window.getCloudRecords === 'function') ? window.getCloudRecords() : [];
             const recordMap = new Map();
 
-            for (const cr of cloudList) {
+            for (const rawCr of cloudList) {
+                const cr = normalizeRecord(rawCr);
+                if (!cr) continue;
                 const key = cr.clientRecordId || cr.id || `${cr.name}_${cr.createdAt}`;
                 recordMap.set(key, cr);
             }
 
-            for (const lr of appState.localRecords) {
+            for (const rawLr of appState.localRecords) {
+                const lr = normalizeRecord(rawLr);
+                if (!lr) continue;
                 const key = lr.clientRecordId || `${lr.name}_${lr.createdAt}`;
                 if (!recordMap.has(key)) {
                     recordMap.set(key, lr);
@@ -1186,6 +1575,56 @@
             return filtered;
         }
 
+        function renderLeaderboardRow(rec, rank) {
+            let rankBadge = `<span class="pixel-font text-[10px] text-slate-400 w-7 text-center">#${rank}</span>`;
+            let rowBg = 'bg-[#182036] border-slate-800';
+            if (rank === 1) {
+                rankBadge = `<span class="text-base w-7 text-center">🥇</span>`;
+                rowBg = 'bg-amber-950/60 border-amber-400/70';
+            } else if (rank === 2) {
+                rankBadge = `<span class="text-base w-7 text-center">🥈</span>`;
+                rowBg = 'bg-slate-800/90 border-slate-400/60';
+            } else if (rank === 3) {
+                rankBadge = `<span class="text-base w-7 text-center">🥉</span>`;
+                rowBg = 'bg-orange-950/50 border-orange-500/60';
+            }
+
+            const isCurrentRun = appState.latestRecordId && rec.clientRecordId === appState.latestRecordId;
+            if (isCurrentRun) {
+                rowBg += ' ring-2 ring-emerald-400';
+            }
+
+            const roleTag = rec.mode === 'TEACHER'
+                ? '班導'
+                : (rec.gender === 'GIRL' ? '女同學' : '男同學');
+            const detailText = rec.mode === 'TEACHER'
+                ? `逮住 ${rec.progress}/29 位・${rec.distance}M`
+                : `${rec.progress > 0 ? `最高里程碑 ${rec.progress}M` : '新手起跑'}・總距離 ${rec.distance}M`;
+            const statusBadge = rec.mode === 'TEACHER'
+                ? (rec.isVictory
+                    ? `<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 px-1.5 py-0.5 rounded text-[10px] font-black">通關 ${rec.distance}M</span>`
+                    : `<span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 px-1.5 py-0.5 rounded text-[10px] font-black">挑戰</span>`)
+                : `<span class="bg-sky-500/20 text-sky-300 border border-sky-500/50 px-1.5 py-0.5 rounded text-[10px] font-black">${rec.distance}M</span>`;
+
+            return `
+                <div class="flex items-center justify-between px-2 py-1.5 rounded border ${rowBg}">
+                    <div class="flex items-center gap-2 min-w-0">
+                        ${rankBadge}
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(rec.name)}</span>
+                                <span class="text-[10px] bg-zinc-900 text-slate-300 px-1.5 rounded font-bold">${roleTag}</span>
+                            </div>
+                            <div class="text-[10px] text-slate-400 font-bold">${detailText}</div>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0 ml-2">
+                        ${statusBadge}
+                    </div>
+                </div>
+            `;
+        }
+
         window.refreshLeaderboardUI = function () {
             const listEl = document.getElementById('leaderboard-list');
             if (!listEl) return;
@@ -1196,56 +1635,15 @@
                 return;
             }
 
-            listEl.innerHTML = records.slice(0, 30).map((rec, idx) => {
-                const rank = idx + 1;
-                let rankBadge = `<span class="pixel-font text-[10px] text-slate-400 w-7 text-center">#${rank}</span>`;
-                let rowBg = 'bg-[#182036] border-slate-800';
-                if (rank === 1) {
-                    rankBadge = `<span class="text-base w-7 text-center">🥇</span>`;
-                    rowBg = 'bg-amber-950/60 border-amber-400/70';
-                } else if (rank === 2) {
-                    rankBadge = `<span class="text-base w-7 text-center">🥈</span>`;
-                    rowBg = 'bg-slate-800/90 border-slate-400/60';
-                } else if (rank === 3) {
-                    rankBadge = `<span class="text-base w-7 text-center">🥉</span>`;
-                    rowBg = 'bg-orange-950/50 border-orange-500/60';
-                }
+            const topHtml = records.slice(0, 30).map((rec, idx) => renderLeaderboardRow(rec, idx + 1)).join('');
+            const myIdx = appState.latestRecordId
+                ? records.findIndex((rec) => rec.clientRecordId === appState.latestRecordId)
+                : -1;
+            const myExtraHtml = myIdx >= 30
+                ? `<div class="pt-1.5 mt-1.5 border-t border-slate-700"><div class="text-[10px] text-emerald-300 font-black mb-1 px-1">你的本次戰績 (第 ${myIdx + 1} 名 / 共 ${records.length} 筆)</div>${renderLeaderboardRow(records[myIdx], myIdx + 1)}</div>`
+                : '';
 
-                const isCurrentRun = appState.latestRecordId && rec.clientRecordId === appState.latestRecordId;
-                if (isCurrentRun) {
-                    rowBg += ' ring-2 ring-emerald-400';
-                }
-
-                const roleTag = rec.mode === 'TEACHER'
-                    ? '班導'
-                    : (rec.gender === 'GIRL' ? '女同學' : '男同學');
-                const detailText = rec.mode === 'TEACHER'
-                    ? `逮住 ${rec.progress}/29 位・${rec.distance}M`
-                    : `${rec.progress > 0 ? `最高里程碑 ${rec.progress}M` : '新手起跑'}・總距離 ${rec.distance}M`;
-                const statusBadge = rec.mode === 'TEACHER'
-                    ? (rec.isVictory
-                        ? `<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 px-1.5 py-0.5 rounded text-[10px] font-black">通關 ${rec.distance}M</span>`
-                        : `<span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 px-1.5 py-0.5 rounded text-[10px] font-black">挑戰</span>`)
-                    : `<span class="bg-sky-500/20 text-sky-300 border border-sky-500/50 px-1.5 py-0.5 rounded text-[10px] font-black">${rec.distance}M</span>`;
-
-                return `
-                    <div class="flex items-center justify-between px-2 py-1.5 rounded border ${rowBg}">
-                        <div class="flex items-center gap-2 min-w-0">
-                            ${rankBadge}
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(rec.name)}</span>
-                                    <span class="text-[10px] bg-zinc-900 text-slate-300 px-1.5 rounded font-bold">${roleTag}</span>
-                                </div>
-                                <div class="text-[10px] text-slate-400 font-bold">${detailText}</div>
-                            </div>
-                        </div>
-                        <div class="flex-shrink-0 ml-2">
-                            ${statusBadge}
-                        </div>
-                    </div>
-                `;
-            }).join('');
+            listEl.innerHTML = topHtml + myExtraHtml;
         };
 
         function escapeHtml(str) {
@@ -1267,7 +1665,9 @@
                 tabS.classList.add('selected');
                 tabT.classList.remove('selected');
             }
-            if (window.refreshCloudNow) {
+            if (window.startLeaderboardRealtime) {
+                window.startLeaderboardRealtime();
+            } else if (window.refreshCloudNow) {
                 window.refreshCloudNow();
             }
             window.refreshLeaderboardUI();
@@ -1382,7 +1782,6 @@
         async function endGame(isVictory, reasonText) {
             if (gameplayState.isGameOverHandled || gameSession.status !== GAME_STATE.PLAYING) return;
             gameplayState.isGameOverHandled = true;
-            gameSession.status = GAME_STATE.GAMEOVER;
             cgBridge.gameplayStop();
 
             // 遊戲結束時清除殘留的畫面震動
@@ -1412,6 +1811,7 @@
                 createdAt: Date.now()
             };
             appState.localRecords.push(newRecord);
+            saveLocalRecords(appState.localRecords);
 
             const cardEl = document.getElementById('gameover-card');
             const badgeEl = document.getElementById('gameover-badge');
@@ -1422,14 +1822,15 @@
             const thirdLabelEl = document.getElementById('stat-third-label');
             const catchCountEl = document.getElementById('catch-count');
 
-            const isHighRecordStudent = (gameSession.mode === 'STUDENT' && finalMeters >= 350);
+            const isHighRecordStudent = (gameSession.mode === 'STUDENT' && finalMeters >= 1000);
+            const hasEscapedCampus = (gameSession.mode === 'STUDENT' && (gameplayState.campusEscapedShown || finalMeters >= 1000));
 
             if (isVictory || isHighRecordStudent) {
                 if (isVictory || finalMeters >= 500) {
                     cgBridge.happytime();
                 }
                 cardEl.className = 'w-full max-w-md bg-gradient-to-b from-[#172826] to-[#121929] border-4 border-emerald-400 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto anim-card-in';
-                badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'PERFECT CATCH ・ 全班留下' : 'LEGEND RUNNER ・ 傳說紀錄';
+                badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'PERFECT CATCH ・ 全班留下' : 'CAMPUS ESCAPED ・ 衝出校園大街';
                 badgeEl.className = 'px-3 py-0.5 text-[10px] sm:text-xs font-black tracking-widest uppercase mb-1.5 rounded border-2 border-zinc-900 bg-emerald-400 text-zinc-950';
                 emblemEl.innerHTML = `
                     <svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges" class="mx-auto">
@@ -1444,9 +1845,8 @@
                 titleEl.textContent = isVictory ? 'VICTORY!' : 'GREAT RUN!';
                 titleEl.className = 'pixel-font text-2xl sm:text-4xl text-emerald-400 mb-1 anim-title-stamp';
                 reasonEl.className = 'text-emerald-200 text-xs sm:text-sm font-black mb-3 px-2 anim-stagger-1';
-                rankEl.textContent = finalMeters >= 500 ? 'RANK SSS' : 'RANK S';
+                rankEl.textContent = finalMeters >= 1000 ? 'RANK SSS' : 'RANK S';
                 rankEl.className = 'pixel-font text-xs sm:text-sm text-emerald-300 bg-emerald-950/90 border border-emerald-400/60 px-2.5 py-0.5 rounded';
-                sfx.playVictory();
             } else {
                 cardEl.className = 'w-full max-w-md bg-gradient-to-b from-[#2b1724] to-[#141726] border-4 border-rose-500 p-3.5 sm:p-5 pixel-box flex flex-col items-center my-auto anim-card-in';
                 badgeEl.textContent = gameSession.mode === 'TEACHER' ? 'ESCAPED ・ 同學溜走了' : 'CAUGHT ・ 挑戰結束';
@@ -1467,11 +1867,11 @@
 
                 let rankText = 'RANK C';
                 if (gameSession.mode === 'TEACHER' && gameplayState.catchCount >= 20) rankText = 'RANK A (差一點!)';
+                else if (finalMeters >= 500) rankText = 'RANK S';
                 else if (finalMeters >= 200) rankText = 'RANK A';
                 else if (finalMeters >= 100) rankText = 'RANK B';
                 rankEl.textContent = rankText;
                 rankEl.className = 'pixel-font text-[10px] sm:text-xs text-rose-300 bg-rose-950/90 border border-rose-500/60 px-2.5 py-0.5 rounded';
-                sfx.playCrash();
             }
 
             if (gameSession.mode === 'TEACHER') {
@@ -1510,7 +1910,7 @@
             const updateMyRankDisplay = () => {
                 const sorted = getMergedSortedRecords(gameSession.mode);
                 const myIdx = sorted.findIndex(r => r.clientRecordId === appState.latestRecordId);
-                if (myIdx !== -1) {
+                if (myIdx !== -1 && rankPosEl) {
                     rankPosEl.textContent = `目前排名：第 ${myIdx + 1} 名 / 共 ${sorted.length} 筆`;
                 }
             };
@@ -1521,24 +1921,42 @@
             escapeBanner.classList.add('hidden');
             teacherRageBanner.classList.add('hidden');
             teacherCatchBanner.classList.add('hidden');
-            gameoverScreen.classList.remove('hidden');
 
-            animateCountUp(document.getElementById('final-score'), finalMeters, 520);
-            animateCountUp(document.getElementById('best-score'), appState.bestScore, 520);
-
-            if (typeof window.saveScoreToCloud === 'function') {
-                await window.saveScoreToCloud(newRecord);
-                updateMyRankDisplay();
+            lastEndingContext = {
+                mode: gameSession.mode,
+                gender: gameSession.studentGender,
+                isVictory: Boolean(isVictory),
+                finalMeters
+            };
+            if (hasEscapedCampus) {
+                sfx.playCrash();
+                revealGameOverPanel(finalMeters);
+            } else {
+                openEndingCutscene(lastEndingContext);
             }
+
+            (async () => {
+                if (typeof window.saveScoreToCloud === 'function') {
+                    await window.saveScoreToCloud(newRecord);
+                }
+                if (typeof window.ensureCloudRecordsLoaded === 'function') {
+                    await window.ensureCloudRecordsLoaded();
+                }
+                updateMyRankDisplay();
+            })();
         }
 
         function update(dt) {
             if (gameSession.status === GAME_STATE.STORY) {
-                const story = getStoryForSession(gameSession.mode, gameSession.studentGender);
+                const story = activeStorySession
+                    ? activeStorySession.story
+                    : getStoryForSession(gameSession.mode, gameSession.studentGender);
                 storyPlayer.update(
                     dt,
                     visualState.width,
+                    visualState.height,
                     visualState.groundY,
+                    storyLayoutCache,
                     (nextIdx, nextScene) => applyStorySceneUI(nextIdx, nextScene, story.scenes.length),
                     () => closeStoryAndProceed(storyLaunchAfter)
                 );
@@ -1891,6 +2309,12 @@
                         if (m.dist === 1000) {
                             gameplayState.hasShield = true;
                             spawnParticles(runtimeState.player.x + 24, runtimeState.player.y + 24, '#38bdf8', 22, 1.4);
+                            if (!gameplayState.campusEscapedShown) {
+                                gameplayState.campusEscapedShown = true;
+                                cgBridge.happytime();
+                                openCampusEscapeCutscene(gameSession.mode, gameSession.studentGender);
+                                return;
+                            }
                         }
                         break;
                     }
@@ -2126,7 +2550,7 @@
 
         function render() {
             if (gameSession.status === GAME_STATE.STORY) {
-                storyPlayer.render(ctx, visualState.width, visualState.height, visualState.groundY);
+                storyPlayer.render(ctx, visualState.width, visualState.height, visualState.groundY, storyLayoutCache);
                 return;
             }
 
@@ -2167,7 +2591,14 @@
                 floatingTexts: runtimeState.floatingTexts,
                 speedLinesAlpha: visualState.speedLinesAlpha,
                 speedLinesColor: speedColor,
-                reviveBeamProgress: visualState.reviveBeamProgress
+                reviveBeamProgress: visualState.reviveBeamProgress,
+                sceneTheme: (
+                    gameSession.status !== GAME_STATE.START &&
+                    gameSession.mode === 'STUDENT' &&
+                    (gameplayState.campusEscapedShown || gameplayState.distance >= 1000)
+                )
+                    ? 'STREET'
+                    : 'CORRIDOR'
             });
         }
 
@@ -2205,6 +2636,7 @@
             onOpenLeaderboard: (tab) => openLeaderboard(tab || gameSession.mode),
             onCloseLeaderboard: () => {
                 document.getElementById('leaderboard-modal').classList.add('hidden');
+                if (window.stopLeaderboardRealtime) window.stopLeaderboardRealtime();
             },
             onRetryCloudConnect: () => {
                 if (window.retryCloudConnect) window.retryCloudConnect();
@@ -2272,6 +2704,14 @@
             gameoverScreen.classList.add('hidden');
             startScreen.classList.remove('hidden');
         });
+        const replayEndingBtn = document.getElementById('replay-ending-btn');
+        if (replayEndingBtn) {
+            replayEndingBtn.addEventListener('click', () => {
+                if (lastEndingContext) {
+                    openEndingCutscene(lastEndingContext);
+                }
+            });
+        }
 
         document.getElementById('pause-btn').addEventListener('click', pauseGame);
         document.getElementById('resume-btn').addEventListener('click', resumeGame);
@@ -2318,6 +2758,9 @@
                 } else if (gameSession.status === GAME_STATE.PAUSED) {
                     e.preventDefault();
                     resumeGame();
+                } else if (gameSession.status === GAME_STATE.STORY && e.code === 'Escape') {
+                    e.preventDefault();
+                    closeStoryAndProceed(storyLaunchAfter);
                 }
             } else if (gameSession.status === GAME_STATE.STORY && (e.code === 'Enter' || e.code === 'Space')) {
                 e.preventDefault();
@@ -2376,13 +2819,24 @@
             onSkill: activateSkill
         });
 
-        window.onload = async function () {
+        function warmAudioOnce() {
+            sfx.init();
+            sfx.resume();
+        }
+        window.addEventListener('pointerdown', warmAudioOnce, { once: true, passive: true });
+        window.addEventListener('keydown', warmAudioOnce, { once: true, passive: true });
+
+        let appBooted = false;
+        function initGameApp() {
+            if (appBooted) return;
+            appBooted = true;
+
             resizeCanvas();
             runtimeState.demoTeacher = new RunnerEntity('TEACHER', visualState.groundY, visualState.width * 0.32);
             runtimeState.demoStudent = new RunnerEntity('STUDENT', visualState.groundY, visualState.width * 0.32 + 135);
             updateMenuStoryPreview();
 
-            await cgBridge.init();
+            appState.localRecords = loadLocalRecords();
             const savedBest = parseInt(cgBridge.getDataItem('bestScore', '0'), 10);
             if (!Number.isNaN(savedBest) && savedBest > appState.bestScore) {
                 appState.bestScore = savedBest;
@@ -2395,16 +2849,45 @@
             if (savedName) {
                 appState.playerName = savedName;
                 if (nameInputEl) nameInputEl.value = savedName;
-            } else {
-                const cgUser = await cgBridge.getPlatformUsername();
-                if (cgUser && nameInputEl && !nameInputEl.value) {
-                    nameInputEl.value = cgUser;
-                    appState.playerName = cgUser;
-                }
             }
 
+            // 立即啟動主繪圖迴圈，不等待外部 SDK 或網路連線以免開局卡頓
             requestAnimationFrame(gameLoop);
-        };
+
+            // 於空閒時間預先編譯所有像素 Sprite 快取，避免首幀繪製掉幀
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(() => prewarmAllSprites(), { timeout: 400 });
+            } else {
+                setTimeout(prewarmAllSprites, 40);
+            }
+
+            // 非同步初始化平台 SDK 並同步雲端存檔/用戶名稱
+            (async () => {
+                await cgBridge.init();
+                const cloudBest = parseInt(cgBridge.getDataItem('bestScore', '0'), 10);
+                if (!Number.isNaN(cloudBest) && cloudBest > appState.bestScore) {
+                    appState.bestScore = cloudBest;
+                    if (menuBestEl) menuBestEl.textContent = appState.bestScore;
+                }
+                const cloudName = cgBridge.getDataItem('playerName', '');
+                if (cloudName && nameInputEl && !nameInputEl.value) {
+                    appState.playerName = cloudName;
+                    nameInputEl.value = cloudName;
+                } else if (!appState.playerName) {
+                    const cgUser = await cgBridge.getPlatformUsername();
+                    if (cgUser && nameInputEl && !nameInputEl.value) {
+                        nameInputEl.value = cgUser;
+                        appState.playerName = cgUser;
+                    }
+                }
+            })();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGameApp);
+        } else {
+            initGameApp();
+        }
     </script>
 </body>
 
