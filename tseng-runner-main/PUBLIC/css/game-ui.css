@@ -1,0 +1,403 @@
+/* =====================================================
+ * 跑跑曾老師 - 共用動畫、故事對話框與復甦特效樣式
+ * ===================================================== */
+
+* {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #0b0e17;
+    font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    touch-action: none;
+}
+
+.pixel-font {
+    font-family: 'Press Start 2P', 'Noto Sans TC', monospace;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+/* 金黃漸層立體粗黑框大標題 */
+.pixel-title {
+    background: linear-gradient(180deg, #fff59d 0%, #ffca28 45%, #f57f17 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0px 4px 0px #1e1b18);
+}
+
+.pixel-box {
+    border: 3px solid #18181b;
+    box-shadow:
+        inset 3px 3px 0px rgba(255, 255, 255, 0.25),
+        inset -3px -3px 0px rgba(0, 0, 0, 0.4),
+        0 5px 0 #090d16;
+    border-radius: 6px;
+}
+
+.pixel-btn {
+    border: 3px solid #18181b;
+    box-shadow:
+        inset 3px 3px 0px rgba(255, 255, 255, 0.35),
+        inset -3px -3px 0px rgba(0, 0, 0, 0.35),
+        0 5px 0 #090d16;
+    border-radius: 6px;
+    transition:
+        transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.14s ease;
+}
+
+.pixel-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+
+.pixel-btn:active {
+    transform: translateY(4px);
+    box-shadow:
+        inset 2px 2px 0px rgba(0, 0, 0, 0.3),
+        0 1px 0 #090d16;
+}
+
+.mode-card {
+    border: 3px solid #18181b;
+    border-radius: 6px;
+    transition:
+        transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.mode-card:hover {
+    transform: translateY(-2px);
+}
+
+.mode-card.selected {
+    border-color: #facc15;
+    background-color: #2e3654;
+    box-shadow: 0 0 0 2px #18181b, 0 5px 0 #090d16, 0 0 16px rgba(250, 204, 21, 0.22);
+    transform: translateY(-3px);
+}
+
+/* 柔和呼吸微光 */
+@keyframes softGlow {
+    0%, 100% {
+        box-shadow: inset 3px 3px 0px rgba(255, 255, 255, 0.35), inset -3px -3px 0px rgba(0, 0, 0, 0.35), 0 5px 0 #090d16, 0 0 0px rgba(16, 185, 129, 0);
+    }
+    50% {
+        box-shadow: inset 3px 3px 0px rgba(255, 255, 255, 0.45), inset -3px -3px 0px rgba(0, 0, 0, 0.35), 0 5px 0 #090d16, 0 0 18px rgba(16, 185, 129, 0.58);
+    }
+}
+
+.animate-soft-glow {
+    animation: softGlow 2s ease-in-out infinite;
+}
+
+/* 復甦按鈕金翠脈衝動畫 */
+@keyframes revivePulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: inset 3px 3px 0px rgba(255, 255, 255, 0.45), inset -3px -3px 0px rgba(0, 0, 0, 0.35), 0 5px 0 #090d16, 0 0 8px rgba(56, 189, 248, 0.45);
+    }
+    50% {
+        transform: scale(1.025);
+        box-shadow: inset 3px 3px 0px rgba(255, 255, 255, 0.55), inset -3px -3px 0px rgba(0, 0, 0, 0.3), 0 5px 0 #090d16, 0 0 24px rgba(52, 211, 153, 0.85);
+    }
+}
+
+.revive-btn-glow {
+    background: linear-gradient(90deg, #06b6d4 0%, #10b981 50%, #facc15 100%);
+    background-size: 200% 100%;
+    animation: revivePulse 1.4s ease-in-out infinite, gradientFlow 3s linear infinite;
+}
+
+@keyframes gradientFlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* 結束畫面登場動畫 */
+@keyframes backdropFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes cardPopIn {
+    0% {
+        opacity: 0;
+        transform: translateY(26px) scale(0.92);
+    }
+    65% {
+        opacity: 1;
+        transform: translateY(-5px) scale(1.02);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes emblemFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-5px) scale(1.06); }
+}
+
+@keyframes titleStamp {
+    0% {
+        opacity: 0;
+        transform: scale(1.45) rotate(-3deg);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(0.96) rotate(1deg);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+    }
+}
+
+@keyframes staggerSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes reviveCardBurst {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+        filter: brightness(1);
+    }
+    35% {
+        opacity: 1;
+        transform: scale(1.05);
+        filter: brightness(1.65) drop-shadow(0 0 24px rgba(52, 211, 153, 0.95));
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.88) translateY(-18px);
+        filter: brightness(2.1);
+    }
+}
+
+@keyframes bannerSlideIn {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -18px) scale(0.92);
+    }
+    70% {
+        opacity: 1;
+        transform: translate(-50%, 3px) scale(1.03);
+    }
+    100% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+    }
+}
+
+@keyframes countdownPop {
+    0% {
+        opacity: 0;
+        transform: scale(1.8);
+    }
+    40% {
+        opacity: 1;
+        transform: scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.anim-backdrop-in {
+    animation: backdropFadeIn 0.28s ease-out forwards;
+}
+
+.anim-card-in {
+    animation: cardPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-emblem-float {
+    animation: emblemFloat 2.2s ease-in-out infinite;
+}
+
+.anim-title-stamp {
+    animation: titleStamp 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.anim-stagger-1 {
+    animation: staggerSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.anim-stagger-2 {
+    animation: staggerSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.anim-stagger-3 {
+    animation: staggerSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.30s both;
+}
+
+.anim-revive-burst {
+    animation: reviveCardBurst 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.anim-banner-in {
+    animation: bannerSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-countdown-pop {
+    animation: countdownPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 復甦閃光覆蓋層 */
+@keyframes reviveFlash {
+    0% { opacity: 0; }
+    30% { opacity: 0.78; }
+    100% { opacity: 0; }
+}
+
+.revive-flash-active {
+    animation: reviveFlash 0.75s ease-out forwards;
+}
+
+/* 故事面板與打字機游標 */
+@keyframes blinkCursor {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+}
+
+.story-cursor {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background-color: #facc15;
+    margin-left: 4px;
+    vertical-align: middle;
+    animation: blinkCursor 0.8s steps(2) infinite;
+}
+
+.story-card-panel {
+    background: linear-gradient(180deg, rgba(16, 21, 36, 0.96) 0%, rgba(24, 31, 51, 0.96) 100%);
+    border: 2px solid rgba(250, 204, 21, 0.45);
+    border-radius: 6px;
+    transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.crt-overlay {
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
+    background-size: 100% 4px;
+}
+
+.safe-area-container {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 404 與遊戲內共用微浮動 */
+@keyframes gentleBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+}
+
+.anim-gentle-bob {
+    animation: gentleBob 2.4s ease-in-out infinite;
+}
+
+/* 故事過場與復甦層級工具樣式 */
+.z-layer-50 {
+    z-index: 50;
+}
+
+.revive-flash-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 45;
+    background: radial-gradient(circle at center, rgba(254, 240, 138, 0.9) 0%, rgba(52, 211, 153, 0.65) 45%, rgba(11, 14, 23, 0) 80%);
+    opacity: 0;
+}
+
+.story-backdrop {
+    background: radial-gradient(circle at 50% 42%, rgba(24, 31, 51, 0.88) 0%, rgba(9, 13, 22, 0.96) 100%);
+    backdrop-filter: blur(4px);
+}
+
+.story-portrait-frame {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    background: #101524;
+    border: 3px solid #facc15;
+    border-radius: 6px;
+    box-shadow: 0 4px 0 #090d16;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.key-hint-pill {
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(9, 13, 22, 0.55);
+    color: rgba(255, 255, 255, 0.85);
+    letter-spacing: 0.04em;
+}
+
+.toast-banner {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    background: #181f33;
+    border: 2px solid #facc15;
+    color: #fef08a;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 900;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+/* 補充 Tailwind output.css 未收錄的共用工具類 */
+.p-5 { padding: 1.25rem; }
+.mb-4 { margin-bottom: 1rem; }
+.gap-0\.5 { gap: 0.125rem; }
+.max-w-2xl { max-width: 42rem; }
+.min-h-\[42px\] { min-height: 42px; }
+.min-h-\[108px\] { min-height: 108px; }
+.text-zinc-900 { color: rgb(24 24 27); }
+.bg-\[\#181f33\]\/95 { background-color: rgba(24, 31, 51, 0.95); }
+.bg-sky-950\/60 { background-color: rgba(8, 47, 73, 0.6); }
+.bg-pink-950\/60 { background-color: rgba(80, 7, 36, 0.6); }
+.border-sky-400\/60 { border-color: rgba(56, 189, 248, 0.6); }
+.border-pink-400\/60 { border-color: rgba(244, 114, 182, 0.6); }

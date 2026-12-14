@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 針對排行榜路徑進行嚴格限制
+    match /artifacts/{appId}/public/data/leaderboard/{entryId} {
+      allow read: if true;
+
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll([
+          'clientRecordId', 'name', 'mode', 'gender',
+          'isVictory', 'progress', 'distance', 'uid', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'clientRecordId', 'name', 'mode', 'gender',
+          'isVictory', 'progress', 'distance', 'uid', 'createdAt'
+        ])
+        && request.resource.data.clientRecordId is string
+        && request.resource.data.clientRecordId.size() >= 1
+        && request.resource.data.clientRecordId.size() <= 64
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 20
+        && request.resource.data.mode in ['TEACHER', 'STUDENT']
+        && request.resource.data.gender in ['BOY', 'GIRL']
+        && request.resource.data.isVictory is bool
+        && request.resource.data.progress is int
+        && request.resource.data.progress >= 0
+        && request.resource.data.progress <= 1000000
+        && request.resource.data.distance is int
+        && request.resource.data.distance >= 0
+        && request.resource.data.distance <= 1000000
+        && request.resource.data.uid is string
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 0;
+
+      allow update, delete: if false;
+    }
+
+    // 除此之外的其他所有路徑，一律拒絕
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
